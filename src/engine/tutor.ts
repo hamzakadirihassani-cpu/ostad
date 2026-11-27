@@ -109,8 +109,22 @@ function exerciseMessage(ex: Exercise, lang: Lang): TutorMessage {
 function newExercise(s: Session, skill: Skill, model: Model): Exercise {
   const st = model[skill.id] ?? emptyState(skill.id);
   const diff = s.mode === "placement" ? 2 : difficultyFor(st);
-  s.seed = (s.seed * 1103515245 + 12345) % 2147483647;
-  return generateExercise(skill.id, skill.generator, diff, s.seed);
+  // Un exercice ne doit jamais reprendre l'exemple chiffré de l'explication de référence
+  // (sinon l'explication donnerait la réponse, ex. « 42 ÷ 6 = 7 »).
+  for (let i = 0; i < 20; i++) {
+    s.seed = (s.seed * 1103515245 + 12345) % 2147483647;
+    const ex = generateExercise(skill.id, skill.generator, diff, s.seed);
+    if (!reusesExplanationExample(ex, skill)) return ex;
+  }
+  throw new Error(`Aucun exercice distinct de l'exemple pour ${skill.id}`);
+}
+
+const nums = (txt: string) => new Set((txt.match(/\d+/g) ?? []).map(Number));
+/** Vrai si toutes les données de l'exercice figurent dans un même texte de référence (explication ou exemple). */
+export function reusesExplanationExample(ex: Exercise, skill: Skill): boolean {
+  const vals = Object.values(ex.data);
+  return [...Object.values(skill.explanation), ...Object.values(skill.realLifeExample)]
+    .some((txt) => { const n = nums(txt ?? ""); return vals.length > 0 && vals.every((v) => n.has(v)); });
 }
 
 function explainMessage(skill: Skill, lang: Lang, variant: number, s: Session, model: Model): TutorMessage {

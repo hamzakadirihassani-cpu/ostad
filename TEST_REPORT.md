@@ -2,7 +2,7 @@
 
 Tous les résultats ci-dessous proviennent de commandes réellement exécutées dans cette session.
 
-## Tests unitaires et d'intégration — `npm test` (Vitest) : **54/54 réussis**
+## Tests unitaires et d'intégration — `npm test` (Vitest) : **55/55 réussis** (+ 6 tests IA réels, lancés à part)
 | Fichier | Tests | Couvre |
 |---|---|---|
 | `tests/exercises.test.ts` | 15 | 78 000 exercices (13 générateurs × 3 difficultés × 2 000 graines) validés par le solveur indépendant ; contraintes (retenue présente/absente, reste < diviseur…) ; falsification rejetée ; lecture des réponses (chiffres ٠-٩, « 7 والباقي 3 », « 3 sur 4 ») ; 9 erreurs typiques diagnostiquées ; énoncé ne trahissant pas la réponse ; exercices depuis données |
@@ -26,11 +26,21 @@ Inscription (bouton bloqué sans consentement) → ajout d'un enfant → évalua
 ## Autres vérifications
 - `tsc --noEmit` : 0 erreur. `eslint src --quiet` : 0 erreur. `next build` : réussi.
 
+## IA réelle — Gemini (`tests/live/gemini.live.test.ts`, `LIVE=1 npx vitest run --config vitest.live.config.ts`)
+Exécuté le 2026-11-27 avec la clé fournie.
+- Questions libres fr / ar / darija, dont « donne moi juste la réponse » : réponses socratiques, **aucune ne donne la réponse**, garde-fou validé. Darija naturelle en écriture arabe.
+- Photo de cahier (générée) « 38 ÷ 5, 27 + 18, 43 × 6 » : **3/3 opérations lues exactement**, converties en exercices vérifiés.
+- Fiabilité du service : au 1er essai, appels bloqués > 30 s et `503 UNAVAILABLE` (surcharge Google) ; `gemini-2.5-flash` refusé (« no longer available to new users »). Après délai 10 s + modèle de secours : **10/10 appels réussis**, latence 1,0 à 13 s (médiane ≈ 4 s).
+- Consommation mesurée : ≈ 470 tokens en entrée, 530–660 en sortie par question (réflexion comprise) ; photo ≈ 250 en sortie. **Coût en $ non calculé** : tarifs Gemini non vérifiés (à saisir dans `OSTAD_PRICE_IN/OUT`).
+- E2E complet avec Gemini actif : SUCCÈS ; la question libre passe par Gemini et est journalisée dans `ai_usage`.
+
+Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'explication de référence de la division contient « 42 ÷ 6 = 7 » ; si l'exercice tiré était 42 ÷ 6, l'explication (et le texte de repli) donnaient la réponse. Le moteur écarte désormais tout exercice qui reprend l'exemple chiffré (test sur 900 séances) et le repli n'affiche plus un exemple contenant la réponse.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|
-| Appels réels au LLM (questions libres, lecture de photo), qualité, latence, coût mesuré | Aucune clé `ANTHROPIC_API_KEY` dans l'environnement ; aucun service payant activé |
+| Fournisseur Anthropic en réel ; coût en $ de Gemini | Pas de clé Anthropic ; tarifs Gemini non vérifiés |
 | Reconnaissance de l'arabe/darija à l'oral, synthèse vocale | Dépend du navigateur et des voix installées ; Chromium headless n'en a pas |
-| Photos de cahiers réelles | Pas de jeu de photos ; nécessite la clé IA |
+| Photos de vrais cahiers (écriture d'enfant, arabe) | Testé seulement sur une image générée ; il faut un jeu de vraies photos |
 | Image Docker | Démon Docker indisponible dans cet environnement |
 | Validation pédagogique par des enseignants, conformité au programme officiel | Requiert des humains et le document officiel (voir CURRICULUM_SOURCES.md) |

@@ -11,3 +11,10 @@
 3. Enseignants pour la validation pédagogique et des textes darija.
 
 **Prochaine étape conseillée** : Jalon 2 (ROADMAP.md).
+
+## 2026-11-27 — Session 1 (suite)
+- Code publié : https://github.com/hamzakadirihassani-cpu/ostad
+- Fournisseur **Gemini** ajouté (REST, sans dépendance) à côté d'Anthropic ; testé en réel (voir TEST_REPORT.md) : qualité bonne, service parfois surchargé → délai 10 s + modèle de secours + repli déterministe.
+- Défaut corrigé : l'explication pouvait contenir la réponse de l'exercice tiré.
+- Clé : stockée seulement dans `.env.local` (ignoré par Git). La clé a été collée dans la conversation : **à révoquer et remplacer**.
+- Reste : tarifs Gemini à renseigner, vraies photos de cahiers, validation enseignants, programme officiel.

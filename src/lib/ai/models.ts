@@ -1,8 +1,10 @@
 /**
- * Routage des modèles et tarifs (USD / million de tokens, tarifs publics Anthropic
- * relevés le 2026-11-27 — à re-vérifier avant toute facturation).
- * Les modèles sont configurables par variables d'environnement : aucun fournisseur n'est imposé.
+ * Routage des modèles et tarifs (USD / million de tokens).
+ * Tarifs Anthropic relevés le 2026-11-27. Tarifs Gemini NON vérifiés : à renseigner
+ * via OSTAD_PRICE_IN / OSTAD_PRICE_OUT (sinon coût enregistré = 0, tokens conservés).
  */
+import type { Provider } from "./client";
+
 export type AiTask = "free_question" | "rephrase" | "homework_vision";
 
 export const PRICES: Record<string, { in: number; out: number }> = {
@@ -11,19 +13,17 @@ export const PRICES: Record<string, { in: number; out: number }> = {
   "claude-haiku-5-5": { in: 0.1, out: 0.5 },
 };
 
-export function modelFor(task: AiTask): string {
+export function modelFor(task: AiTask, provider: Provider = "anthropic"): string {
   const env = process.env;
-  switch (task) {
-    case "homework_vision":
-      return env.OSTAD_MODEL_VISION ?? "claude-opus-5-5";
-    case "free_question":
-    case "rephrase":
-      return env.OSTAD_MODEL_CHAT ?? "claude-opus-5-5";
+  if (provider === "gemini") {
+    return task === "homework_vision" ? (env.OSTAD_GEMINI_MODEL_VISION ?? env.OSTAD_GEMINI_MODEL ?? "gemini-3.5-flash") : (env.OSTAD_GEMINI_MODEL ?? "gemini-3.5-flash");
   }
+  return task === "homework_vision" ? (env.OSTAD_MODEL_VISION ?? "claude-opus-5-5") : (env.OSTAD_MODEL_CHAT ?? "claude-opus-5-5");
 }
 
 export function costUsd(model: string, input: number, output: number): number {
-  const p = PRICES[model];
+  const envIn = Number(process.env.OSTAD_PRICE_IN), envOut = Number(process.env.OSTAD_PRICE_OUT);
+  const p = PRICES[model] ?? (envIn >= 0 && envOut >= 0 && process.env.OSTAD_PRICE_IN ? { in: envIn, out: envOut } : null);
   if (!p) return 0;
   return (input * p.in + output * p.out) / 1_000_000;
 }

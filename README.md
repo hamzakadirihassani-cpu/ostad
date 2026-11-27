@@ -7,14 +7,14 @@ Le cœur pédagogique (exercices, corrections, diagnostic, mémoire, progression
 ## Démarrer
 ```bash
 npm install
-cp .env.example .env.local   # facultatif : ANTHROPIC_API_KEY pour les questions libres et les photos
+cp .env.example .env.local   # facultatif : GEMINI_API_KEY (ou ANTHROPIC_API_KEY) pour les questions libres et les photos
 npm run dev                  # http://localhost:3000
 ```
 Créez un compte famille, ajoutez un enfant, puis « Lancer la séance ».
 
 ## Tests
 ```bash
-npm test                     # 54 tests unitaires/intégration
+npm test                     # 55 tests unitaires/intégration (+ `LIVE=1 npx vitest run --config vitest.live.config.ts` : appels IA réels)
 npm run build && npm start   # puis, dans un autre terminal :
 BASE=http://localhost:3000 npm run test:e2e      # parcours complet dans Chromium (Playwright requis)
 BASE=http://localhost:3000 npm run test:latency
@@ -23,7 +23,7 @@ BASE=http://localhost:3000 npm run test:latency
 ## Déploiement
 ```bash
 docker build -t ostad .
-docker run -p 3000:3000 -v ostad-data:/data -e ANTHROPIC_API_KEY=... ostad
+docker run -p 3000:3000 -v ostad-data:/data -e GEMINI_API_KEY=... ostad
 ```
 Données dans `/data/ostad.sqlite` (volume). Node 22 requis hors Docker (`node:sqlite`).
 Coûts IA mesurés : `GET /api/admin/costs` avec `Authorization: Bearer $OSTAD_ADMIN_TOKEN`.

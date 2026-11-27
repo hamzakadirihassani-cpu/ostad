@@ -36,7 +36,7 @@ Curriculum (code, versionné) : `Program { country, grades, subjects, skills[], 
 | Données | SQLite intégré (`node:sqlite`) | zéro service, gratuit, tests en mémoire | PostgreSQL (+ pgvector pour RAG quand le corpus grossit) ; Supabase possible |
 | RAG | recherche lexicale sur 13 explications validées | corpus minuscule, exact, traçable (id de source) | embeddings pgvector + citations |
 | Voix | Web Speech API (TTS + STT du navigateur) | gratuit, latence nulle côté serveur | LiveKit/WebRTC + STT multilingue (darija) + TTS neuronal quand budget validé |
-| LLM | Anthropic SDK, `claude-opus-5-5` par défaut, effort `low`, cache du prompt système, fallback serveur | qualité, garde-fous | routage vers `claude-haiku-5-5` pour les questions simples si l'évaluation pédagogique le valide |
+| LLM | **Gemini** (`gemini-3.5-flash`, secours `gemini-3.5-flash-lite`, réflexion `low`, délai 10 s) via REST ; ou Anthropic (`claude-opus-5-5`) via SDK | choix par `OSTAD_AI_PROVIDER` ; mêmes garde-fous pour les deux | routage par tâche selon les mesures |
 | Vision | sortie structurée JSON schema → opérations → moteur | le LLM lit, il ne corrige pas | — |
 | Coûts | `ai_usage` par appel, budget journalier par enfant, `/api/admin/costs` | contrôle par élève | quotas par offre |
 | Déploiement | `output: standalone` + Dockerfile | — | — |

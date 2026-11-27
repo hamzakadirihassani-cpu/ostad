@@ -137,3 +137,18 @@ describe("évaluation initiale", () => {
     expect(end.attempts.length).toBeLessThanOrEqual(14);
   });
 });
+
+describe("l'explication ne donne jamais la réponse de l'exercice", () => {
+  it("aucun exercice proposé ne reprend l'exemple chiffré de l'explication (toutes compétences, 300 séances)", async () => {
+    const { reusesExplanationExample } = await import("@/engine/tutor");
+    for (let seed = 1; seed <= 300; seed++) for (const g of [1, 3, 4]) {
+      const s = createSession({ id: "x", childId: "c", mode: "lesson", lang: "fr", grade: g, maxMinutes: 30, now: t0, seed });
+      const r = tutorStep(s, {}, { type: "start" }, skills, t0);
+      const skill = skills.find((k) => k.id === r.session.skillId)!;
+      expect(reusesExplanationExample(r.session.exercise!, skill)).toBe(false);
+    }
+    // le cas qui a révélé le défaut : 42 ÷ 6 est bien reconnu comme l'exemple
+    const div = skills.find((k) => k.id === "ma.math.div.exact")!;
+    expect(reusesExplanationExample({ data: { a: 42, b: 6 } } as never, div)).toBe(true);
+  });
+});
