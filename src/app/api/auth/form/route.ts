@@ -12,11 +12,11 @@ export async function POST(req: Request) {
   let id: string | null;
   if (mode === "signup") {
     if (f.get("consent") !== "on" || f.get("isParent") !== "on") return back("Cochez les deux cases (parent/tuteur légal et consentement).");
-    const r = createParent(email, password);
+    const r = await createParent(email, password);
     if ("error" in r) return back(r.error);
     id = r.id;
   } else {
-    id = login(email, password);
+    id = await login(email, password);
     if (!id) return back("Identifiants incorrects");
   }
   await startAuthSession(id);

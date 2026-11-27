@@ -33,7 +33,7 @@ Curriculum (code, versionné) : `Program { country, grades, subjects, skills[], 
 | Besoin | Choix actuel | Raison | Évolution prévue |
 |---|---|---|---|
 | Web/app | Next.js 15 App Router, TS | SSR + API dans un seul déploiement, PWA | — |
-| Données | SQLite intégré (`node:sqlite`) | zéro service, gratuit, tests en mémoire | PostgreSQL (+ pgvector pour RAG quand le corpus grossit) ; Supabase possible |
+| Données | **PostgreSQL** si `DATABASE_URL`/`NETLIFY_DATABASE_URL` (production, Netlify DB / Neon) ; sinon SQLite intégré (local, tests) — même interface asynchrone, « ? » convertis en `$n` | gratuit, sans service en local | pgvector pour le RAG quand le corpus grossit |
 | RAG | recherche lexicale sur 13 explications validées | corpus minuscule, exact, traçable (id de source) | embeddings pgvector + citations |
 | Voix | Web Speech API (TTS + STT du navigateur) | gratuit, latence nulle côté serveur | LiveKit/WebRTC + STT multilingue (darija) + TTS neuronal quand budget validé |
 | LLM | **Gemini** (`gemini-3.5-flash`, secours `gemini-3.5-flash-lite`, réflexion `low`, délai 10 s) via REST ; ou Anthropic (`claude-opus-5-5`) via SDK | choix par `OSTAD_AI_PROVIDER` ; mêmes garde-fous pour les deux | routage par tâche selon les mesures |

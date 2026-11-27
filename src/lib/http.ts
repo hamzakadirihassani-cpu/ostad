@@ -12,7 +12,7 @@ export async function requireChild(childId: string | null | undefined) {
   const parentId = await currentParentId();
   if (!parentId) return { error: fail("Non connecté", 401) } as const;
   if (!childId) return { error: fail("Enfant manquant") } as const;
-  const child = ownsChild(parentId, childId);
+  const child = await ownsChild(parentId, childId);
   if (!child) return { error: fail("Accès refusé", 403) } as const;
   return { parentId, child: { id: String(child.id), name: String(child.display_name), grade: Number(child.grade), lang: String(child.lang) } } as const;
 }

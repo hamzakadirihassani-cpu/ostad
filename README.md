@@ -20,7 +20,13 @@ BASE=http://localhost:3000 npm run test:e2e      # parcours complet dans Chromiu
 BASE=http://localhost:3000 npm run test:latency
 ```
 
-## Déploiement
+## Mise en ligne sur Netlify
+1. https://app.netlify.com → **Add new project → Import an existing project → GitHub** → choisir `ostad` (le fichier `netlify.toml` règle tout).
+2. Base de données (obligatoire) : dans le projet Netlify, **Extensions → Netlify DB → Connect** (crée une base Neon PostgreSQL gratuite et la variable `NETLIFY_DATABASE_URL`) — ou créer une base gratuite sur https://neon.tech et ajouter `DATABASE_URL`.
+3. **Project configuration → Environment variables** : ajouter `GEMINI_API_KEY` (nouvelle clé) pour l'IA et la voix naturelle.
+4. **Deploys → Trigger deploy**. Les tables sont créées automatiquement au premier accès.
+
+## Déploiement Docker
 ```bash
 docker build -t ostad .
 docker run -p 3000:3000 -v ostad-data:/data -e GEMINI_API_KEY=... ostad

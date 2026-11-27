@@ -1,0 +1,15 @@
+# Déploiement Netlify (Next.js via l'adaptateur officiel).
+# Variables à définir dans Netlify → Site configuration → Environment variables :
+#   DATABASE_URL (ou NETLIFY_DATABASE_URL fourni par Netlify DB)  — obligatoire
+#   GEMINI_API_KEY (IA + voix naturelle)                            — facultatif
+#   OSTAD_ADMIN_TOKEN (tableau des coûts /api/admin/costs)          — facultatif
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+[build.environment]
+  NODE_VERSION = "22"
+  NEXT_TELEMETRY_DISABLED = "1"
+
+[[plugins]]
+  package = "@netlify/plugin-nextjs"

@@ -1,18 +1,20 @@
 /**
- * Persistance. Implémentation par défaut : SQLite intégré à Node (node:sqlite), zéro service externe.
- * Le schéma est volontairement compatible PostgreSQL (types simples, JSON en TEXT) :
- * la migration vers PostgreSQL/pgvector est prévue dans ARCHITECTURE.md.
- * Toutes les requêtes métier filtrent par parent_id (séparation stricte des comptes).
+ * Persistance, deux moteurs avec la même interface (asynchrone) :
+ *  - PostgreSQL si DATABASE_URL (ou NETLIFY_DATABASE_URL) est défini → production (Netlify DB / Neon, etc.) ;
+ *  - sinon SQLite intégré à Node (node:sqlite) → développement local, tests, sans service externe.
+ * Les requêtes s'écrivent avec des « ? » ; ils sont convertis en $1, $2… pour PostgreSQL.
+ * Toutes les requêtes métier filtrent par parent_id / child_id (séparation stricte des comptes).
  */
-import { DatabaseSync } from "node:sqlite";
 import fs from "node:fs";
 import path from "node:path";
 
-let db: DatabaseSync | null = null;
+export type Param = string | number | null;
+export type Row = Record<string, string | number | null>;
 
-const SCHEMA = `
-PRAGMA journal_mode = WAL;
-PRAGMA foreign_keys = ON;
+const TABLES = (pg: boolean) => {
+  const id = pg ? "BIGSERIAL PRIMARY KEY" : "INTEGER PRIMARY KEY AUTOINCREMENT";
+  const real = pg ? "DOUBLE PRECISION" : "REAL";
+  return `
 CREATE TABLE IF NOT EXISTS parents (
   id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, pass_hash TEXT NOT NULL,
   consent_at TEXT NOT NULL, consent_version TEXT NOT NULL, created_at TEXT NOT NULL,
@@ -39,43 +41,94 @@ CREATE TABLE IF NOT EXISTS tutor_sessions (
   state TEXT NOT NULL, started_at TEXT NOT NULL, ended_at TEXT, summary TEXT
 );
 CREATE TABLE IF NOT EXISTS attempts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  id ${id}, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
   session_id TEXT NOT NULL, skill_id TEXT NOT NULL, correct INTEGER NOT NULL, hints INTEGER NOT NULL, misconception TEXT, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS alerts (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  id ${id}, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
   category TEXT NOT NULL, excerpt TEXT NOT NULL, at TEXT NOT NULL, acknowledged INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS ai_usage (
-  id INTEGER PRIMARY KEY AUTOINCREMENT, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
+  id ${id}, child_id TEXT NOT NULL REFERENCES children(id) ON DELETE CASCADE,
   task TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER NOT NULL, output_tokens INTEGER NOT NULL,
-  cost_usd REAL NOT NULL, latency_ms INTEGER NOT NULL, outcome TEXT NOT NULL, at TEXT NOT NULL
+  cost_usd ${real} NOT NULL, latency_ms INTEGER NOT NULL, outcome TEXT NOT NULL, at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS study_plans (
   child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE, plan TEXT NOT NULL, created_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_attempts_child ON attempts(child_id, at);
 CREATE INDEX IF NOT EXISTS idx_usage_child ON ai_usage(child_id, at);
+CREATE INDEX IF NOT EXISTS idx_sessions_child ON tutor_sessions(child_id, started_at);
 `;
+};
 
-export function getDb(): DatabaseSync {
-  if (db) return db;
+interface Driver {
+  get(sql: string, p: Param[]): Promise<Row | undefined>;
+  all(sql: string, p: Param[]): Promise<Row[]>;
+  run(sql: string, p: Param[]): Promise<void>;
+  close(): Promise<void>;
+  kind: "postgres" | "sqlite";
+}
+
+export const databaseUrl = () => process.env.DATABASE_URL ?? process.env.NETLIFY_DATABASE_URL ?? "";
+
+/** « ? » → « $1, $2… » (aucune requête du projet ne contient de « ? » dans une chaîne littérale). */
+export function toPg(sql: string) {
+  let i = 0;
+  return sql.replace(/\?/g, () => `$${++i}`);
+}
+
+async function postgres(url: string): Promise<Driver> {
+  const { Pool } = await import("pg");
+  const local = /localhost|127\.0\.0\.1|\/var\/run/.test(url);
+  const pool = new Pool({ connectionString: url, max: Number(process.env.OSTAD_DB_POOL ?? 5), ssl: local ? undefined : { rejectUnauthorized: false }, idleTimeoutMillis: 10_000 });
+  await pool.query(TABLES(true));
+  return {
+    kind: "postgres",
+    get: async (s, p) => (await pool.query(toPg(s), p)).rows[0],
+    all: async (s, p) => (await pool.query(toPg(s), p)).rows,
+    run: async (s, p) => { await pool.query(toPg(s), p); },
+    close: () => pool.end(),
+  };
+}
+
+async function sqlite(): Promise<Driver> {
+  const { DatabaseSync } = await import("node:sqlite");
   const file = process.env.OSTAD_DB_PATH ?? path.join(process.cwd(), "data", "ostad.sqlite");
   if (file !== ":memory:") fs.mkdirSync(path.dirname(file), { recursive: true });
-  db = new DatabaseSync(file);
-  db.exec(SCHEMA);
-  return db;
+  const db = new DatabaseSync(file);
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;" + TABLES(false));
+  return {
+    kind: "sqlite",
+    get: async (s, p) => db.prepare(s).get(...p) as Row | undefined,
+    all: async (s, p) => db.prepare(s).all(...p) as Row[],
+    run: async (s, p) => { db.prepare(s).run(...p); },
+    close: async () => db.close(),
+  };
+}
+
+let driver: Promise<Driver> | null = null;
+export function getDb(): Promise<Driver> {
+  if (!driver) {
+    const url = databaseUrl();
+    const serverless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL);
+    if (!url && serverless) {
+      // Hébergement sans disque permanent : SQLite perdrait les données. On refuse clairement.
+      driver = Promise.reject(new Error("Base de données non configurée : définissez DATABASE_URL (PostgreSQL) dans les variables d'environnement."));
+    } else driver = url ? postgres(url) : sqlite();
+    driver.catch(() => { driver = null; });
+  }
+  return driver;
 }
 
 /** Réinitialise la connexion (tests). */
-export function resetDbForTests() {
-  db?.close();
-  db = null;
+export async function resetDbForTests() {
+  if (driver) await (await driver).close().catch(() => {});
+  driver = null;
 }
 
-export type Row = Record<string, string | number | null>;
 export const q = {
-  get: (sql: string, ...p: (string | number | null)[]) => getDb().prepare(sql).get(...p) as Row | undefined,
-  all: (sql: string, ...p: (string | number | null)[]) => getDb().prepare(sql).all(...p) as Row[],
-  run: (sql: string, ...p: (string | number | null)[]) => getDb().prepare(sql).run(...p),
+  get: async (sql: string, ...p: Param[]) => (await getDb()).get(sql, p),
+  all: async (sql: string, ...p: Param[]) => (await getDb()).all(sql, p),
+  run: async (sql: string, ...p: Param[]) => (await getDb()).run(sql, p),
 };

@@ -44,6 +44,11 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Défauts trouvés et corrigés : CSP bloquant le son (`media-src blob:`), son muet si le contexte audio est suspendu, langue de l'avatar hors de la bouche, page mobile dézoomée (677 px), formulaire inutilisable si JavaScript ne démarre pas, CSP bloquant Next en mode dev.
 - **Non vérifié** : écoute humaine de la voix ; bouche pilotée par le niveau sonore réel (le navigateur de test n'a pas de sortie audio) ; vrais téléphones.
 
+## Passage à PostgreSQL + Netlify (2026-11-27)
+- Couche données asynchrone, deux moteurs. Tests de service (9) **sur PostgreSQL 16 réel** : OK. Parcours E2E complet **sur PostgreSQL : SUCCÈS** et **sur SQLite : SUCCÈS** ; tests unitaires 61/61.
+- Build Netlify officiel (`netlify build --offline`, adaptateur `@netlify/plugin-nextjs`) : **réussi**.
+- Non testé : exécution dans l'infrastructure Netlify elle-même (le simulateur local exige un téléchargement bloqué ici) — à vérifier au premier déploiement.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

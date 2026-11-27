@@ -18,20 +18,20 @@ export function verifyPassword(pw: string, stored: string): boolean {
 const sha = (s: string) => crypto.createHash("sha256").update(s).digest("hex");
 export const newId = () => crypto.randomUUID();
 
-export function createParent(email: string, password: string): { id: string } | { error: string } {
+export async function createParent(email: string, password: string): Promise<{ id: string } | { error: string }> {
   const e = email.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return { error: "E-mail invalide" };
   if (password.length < 10) return { error: "Mot de passe : 10 caractères minimum" };
-  if (q.get("SELECT id FROM parents WHERE email = ?", e)) return { error: "Compte déjà existant" };
+  if (await q.get("SELECT id FROM parents WHERE email = ?", e)) return { error: "Compte déjà existant" };
   const id = newId();
   const now = new Date();
   const trial = new Date(now.getTime() + 14 * 86400000).toISOString();
-  q.run("INSERT INTO parents (id, email, pass_hash, consent_at, consent_version, created_at, trial_ends_at) VALUES (?,?,?,?,?,?,?)", id, e, hashPassword(password), now.toISOString(), CONSENT_VERSION, now.toISOString(), trial);
+  await q.run("INSERT INTO parents (id, email, pass_hash, consent_at, consent_version, created_at, trial_ends_at) VALUES (?,?,?,?,?,?,?)", id, e, hashPassword(password), now.toISOString(), CONSENT_VERSION, now.toISOString(), trial);
   return { id };
 }
 
-export function login(email: string, password: string): string | null {
-  const row = q.get("SELECT id, pass_hash FROM parents WHERE email = ?", email.trim().toLowerCase());
+export async function login(email: string, password: string): Promise<string | null> {
+  const row = await q.get("SELECT id, pass_hash FROM parents WHERE email = ?", email.trim().toLowerCase());
   if (!row || !verifyPassword(password, String(row.pass_hash))) return null;
   return String(row.id);
 }
@@ -39,7 +39,7 @@ export function login(email: string, password: string): string | null {
 export async function startAuthSession(parentId: string) {
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + 30 * 86400000);
-  q.run("INSERT INTO auth_sessions (token_hash, parent_id, expires_at) VALUES (?,?,?)", sha(token), parentId, expires.toISOString());
+  await q.run("INSERT INTO auth_sessions (token_hash, parent_id, expires_at) VALUES (?,?,?)", sha(token), parentId, expires.toISOString());
   // Cookie « Secure » seulement en HTTPS (sinon refusé en http://192.168.x.x et la connexion boucle).
   const h = await headers();
   const secure = (h.get("x-forwarded-proto") ?? "").split(",")[0].trim() === "https";
@@ -49,19 +49,19 @@ export async function startAuthSession(parentId: string) {
 export async function endAuthSession() {
   const jar = await cookies();
   const tok = jar.get(COOKIE)?.value;
-  if (tok) q.run("DELETE FROM auth_sessions WHERE token_hash = ?", sha(tok));
+  if (tok) await q.run("DELETE FROM auth_sessions WHERE token_hash = ?", sha(tok));
   jar.delete(COOKIE);
 }
 
 export async function currentParentId(): Promise<string | null> {
   const tok = (await cookies()).get(COOKIE)?.value;
   if (!tok) return null;
-  const row = q.get("SELECT parent_id, expires_at FROM auth_sessions WHERE token_hash = ?", sha(tok));
+  const row = await q.get("SELECT parent_id, expires_at FROM auth_sessions WHERE token_hash = ?", sha(tok));
   if (!row || new Date(String(row.expires_at)) < new Date()) return null;
   return String(row.parent_id);
 }
 
 /** Vérifie que l'enfant appartient bien au parent connecté. */
-export function ownsChild(parentId: string, childId: string) {
+export async function ownsChild(parentId: string, childId: string) {
   return q.get("SELECT id, display_name, grade, lang FROM children WHERE id = ? AND parent_id = ?", childId, parentId);
 }

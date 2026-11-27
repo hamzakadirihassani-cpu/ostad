@@ -8,7 +8,7 @@ export default async function ChildDashboard({ params }: { params: Promise<{ id:
   const { id } = await params;
   const parentId = await currentParentId();
   if (!parentId) redirect("/");
-  const child = ownsChild(parentId, id);
+  const child = await ownsChild(parentId, id);
   if (!child) redirect("/famille");
   return (
     <main className="wrap" style={{ paddingBottom: 48 }}>

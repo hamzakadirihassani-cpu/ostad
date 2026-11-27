@@ -34,6 +34,11 @@ log("inscription + consentement OK");
 
 await page.fill('input[placeholder="ex. Yasmine"]', "Yasmine");
 await page.getByRole("button", { name: "Ajouter un enfant" }).click();
+// Le test peut tourner la nuit : on élargit la plage horaire autorisée (réglage parent).
+await page.evaluate(async () => {
+  const { children } = await (await fetch("/api/children")).json();
+  await fetch(`/api/children/${children[0].id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allowedStart: "00:00", allowedEnd: "23:59", maxMinutes: 60 }) });
+});
 await page.getByText("Lancer la séance").first().click();
 await page.waitForURL(/classe/);
 await page.screenshot({ path: `${OUT}/02-accueil-enfant.png` });

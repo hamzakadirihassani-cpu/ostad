@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  output: "standalone",
+  // Image Docker autonome ; sur Netlify, l adaptateur officiel gère le déploiement.
+  output: process.env.NETLIFY ? undefined : "standalone",
   poweredByHeader: false,
   async headers() {
     return [{

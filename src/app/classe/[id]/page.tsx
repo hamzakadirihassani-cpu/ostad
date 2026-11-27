@@ -9,7 +9,7 @@ export default async function ClassePage({ params, searchParams }: { params: Pro
   const { mode } = await searchParams;
   const parentId = await currentParentId();
   if (!parentId) redirect("/");
-  const child = ownsChild(parentId, id);
+  const child = await ownsChild(parentId, id);
   if (!child) redirect("/famille");
   const lang = (["fr", "ar", "darija"].includes(String(child.lang)) ? child.lang : "fr") as "fr" | "ar" | "darija";
   return (

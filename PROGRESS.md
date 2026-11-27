@@ -26,3 +26,7 @@
 - Voix neuronale Gemini avec cache + repli voix navigateur « Natural ».
 - Classe tour par tour, réponses par gros boutons, mobile sur un seul écran, accueil enfant et page d'accueil refaits, essai sans compte.
 - Limite réelle : quota gratuit de la voix Gemini très faible (429 après quelques phrases) → activer la facturation Google AI pour une voix naturelle permanente.
+
+## 2026-11-27 — Netlify
+- Base PostgreSQL (Netlify DB / Neon) en production, SQLite en local ; `netlify.toml` ; build Netlify vérifié.
+- Message d'accueil du professeur neutre (Salma / Amine).

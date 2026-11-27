@@ -74,7 +74,7 @@ export function t(l: Localized, lang: Lang): string {
 }
 
 const PHRASES = {
-  hello: { fr: "Bonjour ! Je suis Ostad, ton professeur virtuel (je suis une intelligence artificielle). Aujourd'hui on travaille ensemble :", ar: "مرحبا! أنا أستاذ، معلمك الافتراضي (أنا ذكاء اصطناعي). اليوم سنعمل معا على:", darija: "السلام! أنا أستاذ، الأستاذ الافتراضي ديالك (أنا ذكاء اصطناعي). اليوم غادي نخدمو مع بعض على:" },
+  hello: { fr: "Bonjour ! Je suis ton professeur virtuel : je suis une intelligence artificielle. Aujourd'hui on travaille ensemble :", ar: "مرحبا! أنا معلمك الافتراضي: أنا ذكاء اصطناعي. اليوم سنعمل معا على:", darija: "السلام! أنا الأستاذ الافتراضي ديالك: أنا ذكاء اصطناعي. اليوم غادي نخدمو مع بعض على:" },
   review: { fr: "On commence par une petite révision de ce que tu as appris :", ar: "نبدأ بمراجعة قصيرة لما تعلمته:", darija: "نبداو بمراجعة صغيرة ديال داكشي اللي تعلمتي:" },
   praise: [
     { fr: "Exact ! Tu as bien raisonné.", ar: "صحيح! فكرت جيدا.", darija: "صحيح! فكرتي مزيان." },

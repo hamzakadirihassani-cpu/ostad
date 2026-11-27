@@ -5,6 +5,7 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import os from "node:os";
 
 const BASE = process.env.GEMINI_API_BASE ?? "https://generativelanguage.googleapis.com/v1beta";
 export const TTS_MODEL = process.env.OSTAD_TTS_MODEL ?? "gemini-3.8-flash-tts";
@@ -15,7 +16,8 @@ export function ttsEnabled() {
   return Boolean(process.env.GEMINI_API_KEY) && process.env.OSTAD_TTS_DISABLED !== "1" && process.env.OSTAD_AI_DISABLED !== "1";
 }
 
-const cacheDir = () => process.env.OSTAD_TTS_CACHE ?? path.join(process.cwd(), "data", "tts-cache");
+// Sur un hébergement sans disque (Netlify), seul /tmp est inscriptible : cache par instance.
+const cacheDir = () => process.env.OSTAD_TTS_CACHE ?? (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME ? path.join(os.tmpdir(), "ostad-tts") : path.join(process.cwd(), "data", "tts-cache"));
 /** Nettoie le texte pour la voix (émojis, puces) — même règle que l'affichage. */
 export function speakable(text: string) {
   return text.replace(/[\p{Extended_Pictographic}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim().slice(0, 500);
@@ -53,8 +55,7 @@ export async function synthesize(text: string, teacher: keyof typeof VOICES): Pr
       if (!part) throw new Error("TTS : pas d'audio");
       let wav = Buffer.from(part.inlineData.data, "base64");
       if (wav.subarray(0, 4).toString() !== "RIFF") wav = pcmToWav(wav, 24000); // L16 brut selon les modèles
-      fs.mkdirSync(cacheDir(), { recursive: true });
-      fs.writeFileSync(file, wav);
+      try { fs.mkdirSync(cacheDir(), { recursive: true }); fs.writeFileSync(file, wav); } catch { /* cache indisponible : on sert quand même l'audio */ }
       return { wav, cached: false, model, inputTokens: d.usageMetadata?.promptTokenCount ?? 0, outputTokens: d.usageMetadata?.candidatesTokenCount ?? 0, ms: Date.now() - t0 };
     } catch (e) { lastErr = e; } finally { clearTimeout(timer); }
   }
