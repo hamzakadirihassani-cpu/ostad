@@ -20,3 +20,9 @@
 - Reste : tarifs Gemini à renseigner, vraies photos de cahiers, validation enseignants, programme officiel.
 
 - Avatars réalistes animés en temps réel (Prof. Amine, Prof. Salma) : WebGL, lèvres synchronisées, regard, clignements, tête, états écoute/réflexion/parole ; 0 coût serveur. Testés (voir TEST_REPORT.md).
+
+## 2026-11-27 — Refonte « vrai cours »
+- Avatars photo abandonnés (effet inquiétant) → professeurs illustrés animés.
+- Voix neuronale Gemini avec cache + repli voix navigateur « Natural ».
+- Classe tour par tour, réponses par gros boutons, mobile sur un seul écran, accueil enfant et page d'accueil refaits, essai sans compte.
+- Limite réelle : quota gratuit de la voix Gemini très faible (429 après quelques phrases) → activer la facturation Google AI pour une voix naturelle permanente.

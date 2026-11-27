@@ -46,9 +46,9 @@ Curriculum (code, versionné) : `Program { country, grades, subjects, skills[], 
 - `node:sqlite` est marqué expérimental dans Node 22 (avertissement au démarrage).
 - La caméra en direct n'est pas implémentée (photo uniquement).
 
-## Avatars parlants (Prof. Amine / Prof. Salma)
-- **Hors ligne, une fois** : `scripts/avatar/detect.html` (Face Mesh 478 pts via `@vladmandic/human`, MIT) → `scripts/avatar/<nom>.landmarks.json` ; `node scripts/avatar/build.mjs amine salma` → maillage triangulé (Delaunator, ISC) + poids (tête, mâchoire, commissures, sourcils, lèvre sup.) dans `public/avatars/<nom>.json` (≈ 40 ko).
-- **Navigateur, temps réel** : `TalkingAvatar.tsx` (WebGL 1) déforme la photo ; cavité buccale + bande des dents sous le maillage ; repli image fixe si WebGL absent ; pause quand l'onglet est caché.
-- **Lèvres** : `lib/avatar/visemes.ts` — visèmes depuis le texte (FR/AR/EN/darija), recalés sur `SpeechSynthesisUtterance.onboundary`.
-- **Visage** : `lib/avatar/motion.ts` — bruit lissé non périodique (tête), clignements aléatoires (parfois doubles), saccades, sourcils ; états `idle / listening / thinking / speaking`.
-- Coût : 0 (aucun serveur, aucune vidéo, voix du navigateur). Changer de photo : remplacer `public/avatars/<nom>.webp` (512×512), relancer détection + build.
+## Professeurs animés et voix (Prof. Salma / Prof. Amine)
+- **Avatars illustrés vectoriels** (`src/components/TalkingAvatar.tsx`) : style chaleureux volontaire (une photo réaliste animée produisait un effet inquiétant et a été abandonnée). Bouche paramétrique (ouverture, largeur, arrondi, sourire, dents, langue), clignements, regard, sourcils, tête, respiration, bulles de réflexion. Rien à télécharger, 60 images/s.
+- **Lèvres** : `lib/avatar/visemes.ts` (FR/AR/EN/darija) ; recalage sur les mots (voix navigateur) ou étirement sur la durée réelle + niveau sonore mesuré (voix neuronale).
+- **Mouvements** : `lib/avatar/motion.ts` — bruit lissé non périodique, états écoute / réflexion / parole.
+- **Voix** (`lib/voice/teacherVoice.ts`) : 1) voix neuronale Gemini via `/api/tts` (`lib/ai/tts.ts`, voix Kore / Puck, cache disque par phrase, préchargement de la phrase suivante, arrêt 10 min après un refus de quota) ; 2) sinon meilleure voix du navigateur (priorité « Natural / Neural / Online / Google »).
+- **Échange tour par tour** (`Classroom.tsx`) : le prof dit chaque phrase (sous-titre + tableau), pose la question, puis attend (« À toi ! ») ; réponses par boutons adaptés (< = >, pavé numérique, quotient/reste, fraction), micro, « je ne sais pas », indice, autre explication, question libre ; l'enfant peut interrompre.

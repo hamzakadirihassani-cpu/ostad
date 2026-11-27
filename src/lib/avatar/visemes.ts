@@ -63,6 +63,12 @@ export class LipSync {
     this.seq = textToVisemes(text);
     this.k = 0; this.segStart = now; this.active = true; this.rate = rate;
   }
+  /** Audio de durée connue (voix neuronale) : la séquence est étirée sur la durée réelle. */
+  startTimed(text: string, durationMs: number, now: number) {
+    this.seq = textToVisemes(text);
+    const total = this.seq.reduce((s, v) => s + v.dur, 0) || 1;
+    this.k = 0; this.segStart = now; this.active = true; this.rate = total / Math.max(300, durationMs);
+  }
   /** Événement boundary (mot) : saute au visème correspondant au caractère prononcé. */
   boundary(charIndex: number, now: number) {
     if (!this.active) return;

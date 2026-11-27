@@ -1,10 +1,7 @@
 import { describe, it, expect } from "vitest";
-import fs from "node:fs";
 import { textToVisemes, LipSync } from "@/lib/avatar/visemes";
 import { FaceMotion } from "@/lib/avatar/motion";
-import { deform, type AvatarMesh } from "@/lib/avatar/deform";
 
-const mesh = JSON.parse(fs.readFileSync("public/avatars/salma.json", "utf8")) as AvatarMesh;
 
 describe("visèmes multilingues", () => {
   it("FR / AR / darija / EN produisent des bouches ouvertes et fermées", () => {
@@ -55,22 +52,16 @@ describe("mouvements naturels non répétitifs", () => {
   });
 });
 
-describe("déformation du maillage", () => {
-  const P = { jaw: 0, wide: 0, round: 0, smile: 0, blink: 0, gazeX: 0, gazeY: 0, brow: 0, rot: 0, tx: 0, ty: 0 };
-  const out = new Float32Array(mesh.pos.length);
-  it("au repos, image intacte", () => {
-    deform(mesh, P, out);
-    expect(Math.max(...out.map((v, i) => Math.abs(v - mesh.pos[i])))).toBeLessThan(1e-3);
-  });
-  it("bouche ouverte : la lèvre inférieure descend, la supérieure non", () => {
-    deform(mesh, { ...P, jaw: 1 }, out);
-    expect(out[2 * 14 + 1] - mesh.pos[2 * 14 + 1]).toBeGreaterThan(0.06 * mesh.fh);
-    expect(Math.abs(out[2 * 13 + 1] - mesh.pos[2 * 13 + 1])).toBeLessThan(0.02 * mesh.fh);
-  });
-  it("clignement : paupière fermée ; tête : le bas de l'image (corps) reste fixe", () => {
-    deform(mesh, { ...P, blink: 1, rot: 0.05, tx: 3, ty: 2 }, out);
-    const [u, l] = mesh.lids[0];
-    expect(Math.abs(out[2 * u + 1] - (out[2 * l + 1]))).toBeLessThan(0.02 * mesh.fh + 4);
-    for (let i = 0; i < mesh.pos.length / 2; i++) if (mesh.pos[2 * i + 1] > mesh.h * 0.85) expect(Math.abs(out[2 * i] - mesh.pos[2 * i])).toBeLessThan(1e-3);
+describe("bouche de l'avatar illustré", () => {
+  it("fermée au repos, ouverte sur une voyelle, arrondie sur « o/ou », pincée sur m/b/p", async () => {
+    const { mouthGeometry } = await import("@/components/TalkingAvatar");
+    const rest = mouthGeometry({ jaw: 0, wide: 0, round: 0, smile: 0.15 });
+    const a = mouthGeometry({ jaw: 1, wide: 0.25, round: 0, smile: 0 });
+    const o = mouthGeometry({ jaw: 0.65, wide: 0, round: 0.8, smile: 0 });
+    const m = mouthGeometry({ jaw: -0.35, wide: 0, round: 0, smile: 0 });
+    expect(rest.closed).toBe(true);
+    expect(a.h).toBeGreaterThan(12);
+    expect(o.half).toBeLessThan(a.half);
+    expect(m.closed).toBe(true);
   });
 });

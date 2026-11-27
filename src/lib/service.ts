@@ -62,7 +62,7 @@ export function aiSpentToday(childId: string): number {
 const QUESTION_RE = /\?|؟|^(pourquoi|comment|c'est quoi|qu'est-ce|explique|علاش|كيفاش|شنو|لماذا|كيف|ما هو|why|how|what)/i;
 
 export interface TurnInput { childId: string; sessionId?: string; mode?: Mode; lang?: Lang; grade: number; action: Action | { type: "message"; text: string } }
-export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; aiUsed: boolean; alert?: string }
+export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; aiUsed: boolean; alert?: string; progress?: { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number } }
 
 export async function tutorTurn(input: TurnInput, now = new Date()): Promise<TurnOutput> {
   const { childId } = input;
@@ -128,7 +128,9 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
     }
   }
   saveSession(r.session, summary);
-  return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: r.session.exercise?.answer.kind ?? null, aiUsed };
+  const sk = r.session.skillId ? getSkill(r.session.skillId) : null;
+  const progress = sk ? { skillId: sk.id, title: { fr: sk.title.fr, ar: sk.title.ar }, mastery: Math.round(100 * (r.model[sk.id]?.pKnown ?? 0)), done: r.session.attempts.filter((a) => a.correct).length } : undefined;
+  return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: r.session.exercise?.answer.kind ?? null, aiUsed, progress };
 }
 
 /** Aide aux devoirs : à partir d'opérations lues (photo) ou saisies, crée une séance guidée sur CET exercice. */

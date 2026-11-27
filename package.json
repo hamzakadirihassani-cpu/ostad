@@ -11,8 +11,7 @@
     "test:e2e": "node tests/e2e/flow.mjs",
     "test:latency": "node tests/e2e/latency.mjs",
     "typecheck": "tsc --noEmit",
-    "test:avatar": "node tests/e2e/avatar.mjs",
-    "avatar:build": "node scripts/avatar/build.mjs amine salma"
+    "test:avatar": "node tests/e2e/avatar.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -26,8 +25,6 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
-    "@vladmandic/human": "^3.3.6",
-    "delaunator": "^5.1.0",
     "eslint": "^9",
     "eslint-config-next": "15.5.29",
     "tailwindcss": "^4",

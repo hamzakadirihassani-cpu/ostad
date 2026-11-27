@@ -36,10 +36,13 @@ Exécuté le 2026-11-27 avec la clé fournie.
 
 Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'explication de référence de la division contient « 42 ÷ 6 = 7 » ; si l'exercice tiré était 42 ÷ 6, l'explication (et le texte de repli) donnaient la réponse. Le moteur écarte désormais tout exercice qui reprend l'exemple chiffré (test sur 900 séances) et le repli n'affiche plus un exemple contenant la réponse.
 
-## Avatars parlants (`tests/avatar.test.ts` + `tests/e2e/avatar.mjs`)
-- Unitaires (8) : visèmes FR/AR/darija/EN (ouvertures et fermetures m/b/p/م/ب), recalage sur les mots, clignements irréguliers (> 15 en 2 min, aucun intervalle fixe), tête sans période, regard vers le haut en réflexion, sourcils levés à l'écoute, image intacte au repos, lèvre inférieure seule qui descend, corps immobile.
-- Navigateur (Chromium, WebGL logiciel) : avatar chargé, **60 images/s**, mâchoire de −0,27 à 0,92 pendant une phrase, refermée en fin de parole, états parole/écoute, arabe, changement de professeur, aucune erreur JS. Parcours E2E complet toujours vert.
-- **Non testé** : synchronisation avec une vraie voix (le navigateur de test n'a pas de synthèse vocale — la parole a été simulée via la même interface que les événements de la voix), rendu sur vrais téléphones.
+## Professeurs animés, voix, nouvelle classe (2026-11-27)
+- Unitaires : visèmes multilingues, recalage, mouvements non répétitifs, géométrie de bouche (fermée / ouverte / arrondie / pincée). **61/61** (+6 tests IA réels lancés à part).
+- E2E (`tests/e2e/flow.mjs`, build de production) : accueil, inscription (refus sans consentement), évaluation initiale complète, cours tour par tour (« À toi ! »), mauvaise réponse → indice → correction, question libre, donnée personnelle masquée, arabe RTL + calculs en LTR, bilan, tableau de bord parents, **mobile iPhone 13 sans dézoom (largeur réelle 390 px)**, essai sans compte : **SUCCÈS**.
+- Avatar (`tests/e2e/avatar.mjs`) : 60 images/s, bouche de −0,27 à 0,77, états parole/écoute, arabe, choix du prof, aucune erreur JS.
+- Voix neuronale Gemini via l'application : WAV valides (3,2–3,5 s), génération ≈ 2,6 s, **cache : 11 ms**. Ensuite, Gemini a renvoyé **429 (quota gratuit épuisé)** : l'application bascule alors sur la voix du navigateur sans attente.
+- Défauts trouvés et corrigés : CSP bloquant le son (`media-src blob:`), son muet si le contexte audio est suspendu, langue de l'avatar hors de la bouche, page mobile dézoomée (677 px), formulaire inutilisable si JavaScript ne démarre pas, CSP bloquant Next en mode dev.
+- **Non vérifié** : écoute humaine de la voix ; bouche pilotée par le niveau sonore réel (le navigateur de test n'a pas de sortie audio) ; vrais téléphones.
 
 ## NON testé (et pourquoi)
 | Élément | Raison |
