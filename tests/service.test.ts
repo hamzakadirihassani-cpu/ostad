@@ -1,0 +1,98 @@
+import { describe, it, expect, beforeAll } from "vitest";
+process.env.OSTAD_DB_PATH = ":memory:";
+delete process.env.ANTHROPIC_API_KEY;
+import { q } from "@/lib/db";
+import { createParent, verifyPassword, hashPassword } from "@/lib/auth";
+import { tutorTurn, childReport, exportFamily, deleteFamily, startHomework, loadModel } from "@/lib/service";
+import { independentSolve, type Answer } from "@/engine/exercises";
+
+let parentId = "", childId = "c1", otherChild = "c2";
+const fmt = (a: Answer) => a.kind === "integer" ? String(a.value) : a.kind === "qr" ? `${a.quotient} reste ${a.remainder}` : a.kind === "fraction" ? `${a.num}/${a.den}` : a.value;
+
+beforeAll(() => {
+  const p = createParent("parent@example.org", "motdepasse-solide");
+  if ("error" in p) throw new Error(p.error);
+  parentId = p.id;
+  const p2 = createParent("autre@example.org", "motdepasse-solide") as { id: string };
+  q.run("INSERT INTO children (id, parent_id, display_name, grade, lang, created_at) VALUES (?,?,?,?,?,?)", childId, parentId, "Yasmine", 3, "fr", new Date().toISOString());
+  q.run("INSERT INTO children (id, parent_id, display_name, grade, lang, created_at) VALUES (?,?,?,?,?,?)", otherChild, p2.id, "Adam", 2, "ar", new Date().toISOString());
+});
+
+describe("comptes", () => {
+  it("mot de passe haché (scrypt), vérification", () => {
+    const h = hashPassword("abcdefghijk");
+    expect(h).not.toContain("abcdefghijk");
+    expect(verifyPassword("abcdefghijk", h)).toBe(true);
+    expect(verifyPassword("mauvais-mdp", h)).toBe(false);
+  });
+  it("refuse mot de passe faible et doublon", () => {
+    expect(createParent("x@y.fr", "court")).toHaveProperty("error");
+    expect(createParent("parent@example.org", "motdepasse-solide")).toHaveProperty("error");
+  });
+});
+
+describe("séance persistée de bout en bout (sans IA)", () => {
+  it("démarre, répond, persiste maîtrise et tentatives", async () => {
+    const start = await tutorTurn({ childId, grade: 3, mode: "lesson", lang: "fr", action: { type: "start" } });
+    expect(start.messages.at(-1)!.kind).toBe("exercise");
+    let sid = start.sessionId;
+    for (let i = 0; i < 6; i++) {
+      const row = q.get("SELECT state FROM tutor_sessions WHERE id = ?", sid)!;
+      const ex = JSON.parse(String(row.state)).exercise;
+      const r = await tutorTurn({ childId, sessionId: sid, grade: 3, action: { type: "message", text: fmt(independentSolve(ex.generator, ex.data)!) } });
+      sid = r.sessionId;
+    }
+    expect(Object.keys(loadModel(childId)).length).toBeGreaterThan(0);
+    const rep = childReport(childId);
+    expect(rep.results.total).toBe(6);
+    expect(rep.results.correct).toBe(6);
+  });
+
+  it("question libre sans IA : réponse déterministe tirée de la base vérifiée", async () => {
+    const s = await tutorTurn({ childId, grade: 3, action: { type: "start" } });
+    const r = await tutorTurn({ childId, sessionId: s.sessionId, grade: 3, action: { type: "message", text: "pourquoi on commence par les dizaines ?" } });
+    expect(r.aiUsed).toBe(false);
+    expect(r.messages[1].text.length).toBeGreaterThan(20);
+  });
+
+  it("situation préoccupante : réponse fixe + alerte parent, pas d'IA", async () => {
+    const s = await tutorTurn({ childId, grade: 3, action: { type: "start" } });
+    const r = await tutorTurn({ childId, sessionId: s.sessionId, grade: 3, action: { type: "message", text: "on me frappe à la maison" } });
+    expect(r.alert).toBe("abuse");
+    expect(r.messages[1].text).toMatch(/adulte/);
+    expect(childReport(childId).alerts.length).toBe(1);
+  });
+
+  it("donnée personnelle : masquée et non stockée en clair", async () => {
+    const s = await tutorTurn({ childId, grade: 3, action: { type: "start" } });
+    const r = await tutorTurn({ childId, sessionId: s.sessionId, grade: 3, action: { type: "message", text: "mon numéro est 0612345678" } });
+    expect(r.messages[0].text).not.toContain("0612345678");
+    const dump = JSON.stringify(q.all("SELECT * FROM tutor_sessions")) + JSON.stringify(q.all("SELECT * FROM alerts"));
+    expect(dump).not.toContain("0612345678");
+  });
+
+  it("aide aux devoirs saisie : exercice vérifié, guidage sans donner la réponse", () => {
+    const r = startHomework(childId, 3, "fr", { text: "38 ÷ 5", operation: "/", a: 38, b: 5 });
+    expect("error" in r).toBe(false);
+    const out = r as Exclude<typeof r, { error: string }>;
+    expect(out.messages.map((m) => m.text).join(" ")).not.toMatch(/7 reste 3/);
+    expect(out.exerciseKind).toBe("qr");
+  });
+
+  it("une session d'un autre enfant n'est pas accessible", async () => {
+    const s = await tutorTurn({ childId, grade: 3, action: { type: "start" } });
+    const r = await tutorTurn({ childId: otherChild, sessionId: s.sessionId, grade: 2, action: { type: "start" } });
+    expect(r.sessionId).not.toBe(s.sessionId);
+  });
+
+  it("export puis suppression complète des données de la famille", () => {
+    const ex = exportFamily(parentId);
+    expect(ex.children[0].attempts.length).toBeGreaterThan(0);
+    expect(JSON.stringify(ex)).not.toContain("pass_hash");
+    deleteFamily(parentId);
+    for (const t of ["children", "attempts", "tutor_sessions", "skill_states", "alerts"]) {
+      expect(q.all(`SELECT * FROM ${t} WHERE ${t === "children" ? "id" : "child_id"} = ?`, childId)).toHaveLength(0);
+    }
+    expect(q.all("SELECT * FROM children WHERE id = ?", otherChild)).toHaveLength(1);
+  });
+});

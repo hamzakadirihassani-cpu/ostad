@@ -1,0 +1,367 @@
+/**
+ * Orchestrateur pédagogique déterministe (machine à états).
+ * Le LLM n'est PAS nécessaire au déroulé : il ne sert qu'à reformuler / répondre
+ * aux questions libres, sous contrôle (voir src/lib/ai/guard.ts).
+ *
+ * Déroulé d'une séance « cours particulier » :
+ *   accueil → (révision due) → explication → exercice guidé (indices socratiques)
+ *   → si échecs répétés : sondage des prérequis → remédiation → retour
+ *   → pratique autonome → bilan.
+ */
+import type { Lang, Localized, Skill } from "@/curriculum/types";
+import { diagnoseError, generateExercise, parseAnswer, answersEqual, type Exercise } from "./exercises";
+import { difficultyFor, emptyState, level, pickNext, prerequisitesToProbe, shouldDiagnose, updateState, type Model } from "./learner";
+import { nextPlacementSkill, recordPlacement, startPlacement, finishPlacement, type PlacementState } from "./placement";
+import type { Scene } from "./whiteboard";
+
+export type Mode = "lesson" | "review" | "placement" | "exam";
+
+export interface TutorMessage {
+  role: "tutor" | "child";
+  text: string;
+  scene?: Scene;
+  steps?: string[];
+  kind?: "explain" | "exercise" | "hint" | "praise" | "correction" | "info" | "summary";
+}
+
+export interface AttemptLog { skillId: string; exerciseId: string; correct: boolean; hintsUsed: number; misconception?: string; at: string; given: string }
+
+export interface Session {
+  id: string;
+  childId: string;
+  mode: Mode;
+  lang: Lang;
+  grade: number;
+  startedAt: string;
+  maxMinutes: number;
+  phase: "running" | "ended";
+  skillId: string | null;
+  exercise: Exercise | null;
+  hintIndex: number;
+  explainVariant: number;
+  /** Pile de compétences à sonder (prérequis) et compétence d'origine. */
+  probe: { stack: string[]; returnTo: string; okCount: number; asked: number } | null;
+  recent: Record<string, boolean[]>;
+  correctInARow: number;
+  attempts: AttemptLog[];
+  placement: PlacementState | null;
+  seed: number;
+  exercisesOnSkill: number;
+  practiced: string[];
+  /** Compétences à reprendre après une remédiation. */
+  returnStack: string[];
+}
+
+export interface StepResult {
+  session: Session;
+  model: Model;
+  messages: TutorMessage[];
+  /** Événements pour l'espace parents / l'analytique. */
+  events: { type: string; data?: Record<string, unknown> }[];
+}
+
+export type Action =
+  | { type: "start" }
+  | { type: "answer"; text: string }
+  | { type: "hint" }
+  | { type: "explain_again" }
+  | { type: "end" };
+
+/* ---------- textes ---------- */
+export function t(l: Localized, lang: Lang): string {
+  if (lang === "darija") return l.darija ?? l.ar ?? l.fr;
+  return l[lang] ?? l.fr;
+}
+
+const PHRASES = {
+  hello: { fr: "Bonjour ! Je suis Ostad, ton professeur virtuel (je suis une intelligence artificielle). Aujourd'hui on travaille ensemble :", ar: "مرحبا! أنا أستاذ، معلمك الافتراضي (أنا ذكاء اصطناعي). اليوم سنعمل معا على:", darija: "السلام! أنا أستاذ، الأستاذ الافتراضي ديالك (أنا ذكاء اصطناعي). اليوم غادي نخدمو مع بعض على:" },
+  review: { fr: "On commence par une petite révision de ce que tu as appris :", ar: "نبدأ بمراجعة قصيرة لما تعلمته:", darija: "نبداو بمراجعة صغيرة ديال داكشي اللي تعلمتي:" },
+  praise: [
+    { fr: "Exact ! Tu as bien raisonné.", ar: "صحيح! فكرت جيدا.", darija: "صحيح! فكرتي مزيان." },
+    { fr: "Bravo, c'est juste. Tu peux m'expliquer comment tu as fait ?", ar: "أحسنت، الجواب صحيح. هل تشرح لي كيف فعلت؟", darija: "برافو، صحيح. تقدر تشرح ليا كيفاش درتي؟" },
+    { fr: "Correct. Ta méthode fonctionne, continue comme ça.", ar: "صحيح. طريقتك ناجحة، واصل هكذا.", darija: "صحيح. الطريقة ديالك خدامة، كمل هكا." },
+  ],
+  praiseWithHints: { fr: "C'est juste ! Les indices t'ont aidé : la prochaine fois, essaie d'abord seul.", ar: "صحيح! ساعدتك التلميحات: في المرة القادمة حاول وحدك أولا.", darija: "صحيح! التلميحات عاونوك: المرة الجاية جرب بوحدك اللول." },
+  wrong: { fr: "Pas tout à fait. Ce n'est pas grave, les erreurs servent à apprendre. Réfléchissons :", ar: "ليس تماما. لا بأس، الأخطاء تساعدنا على التعلم. لنفكر:", darija: "ماشي بالضبط. ماشي مشكل، الغلط كيعلمنا. يالله نفكرو:" },
+  showSolution: { fr: "Regardons la solution ensemble, étape par étape :", ar: "لنر الحل معا خطوة بخطوة:", darija: "يالله نشوفو الحل مع بعض، خطوة بخطوة:" },
+  tryAnother: { fr: "À toi : en voici un autre du même type.", ar: "دورك: إليك تمرينا آخر من النوع نفسه.", darija: "دابا نتا: ها واحد آخر بحالو." },
+  probe: { fr: "Avant de continuer, vérifions une base importante :", ar: "قبل أن نكمل، لنتحقق من أساس مهم:", darija: "قبل ما نكملو، خلينا نتأكدو من واحد الأساس مهم:" },
+  probeOk: { fr: "Cette base est solide. Revenons à notre notion, avec une autre explication.", ar: "هذا الأساس متين. لنعد إلى درسنا بشرح آخر.", darija: "هاد الأساس مزيان. نرجعو للدرس ديالنا بشرح آخر." },
+  probeGap: { fr: "J'ai trouvé ce qui bloque ! On va d'abord bien comprendre :", ar: "وجدت ما يعيقك! سنفهم أولا جيدا:", darija: "لقيت شنو اللي حابسك! غادي نفهمو مزيان اللول:" },
+  mastered: { fr: "Tu maîtrises maintenant cette notion. On passe à la suite :", ar: "أصبحت تتقن هذا الدرس. ننتقل إلى ما يليه:", darija: "دابا راك متحكم فهاد الدرس. نمشيو للي من بعد:" },
+  returnTo: { fr: "Super, cette base est acquise. On revient à :", ar: "رائع، اكتسبت هذا الأساس. نعود إلى:", darija: "زوين، هاد الأساس ولا عندك. نرجعو لـ:" },
+  notUnderstood: { fr: "Je n'ai pas compris ta réponse. Écris seulement le résultat (par exemple : 12).", ar: "لم أفهم جوابك. اكتب النتيجة فقط (مثلا: 12).", darija: "ما فهمتش الجواب ديالك. كتب غير النتيجة (مثلا: 12)." },
+  noMoreHints: { fr: "Je t'ai donné tous mes indices. Essaie, ou demande-moi la solution en écrivant « je ne sais pas ».", ar: "أعطيتك كل التلميحات. حاول، أو اكتب « لا أعرف » لأريك الحل.", darija: "عطيتك كاع التلميحات. جرب، ولا كتب « ما عرفتش » باش نوريك الحل." },
+  timeUp: { fr: "On a bien travaillé ! Le temps prévu par tes parents est terminé. Faisons le bilan.", ar: "اشتغلنا جيدا! انتهى الوقت الذي حدده والداك. لنقم بالحصيلة.", darija: "خدمنا مزيان! سالا الوقت اللي حددو الواليدين ديالك. يالله نديرو الحصيلة." },
+  done: { fr: "Tu as terminé tout ce qui est disponible pour ton niveau. Bravo !", ar: "أنهيت كل ما هو متاح لمستواك. أحسنت!", darija: "كملتي كلشي اللي كاين لمستواك. برافو!" },
+  placementIntro: { fr: "Faisons connaissance ! Je vais te poser quelques questions pour savoir par où commencer. Ce n'est pas une note : réponds tranquillement, et si tu ne sais pas, écris « je ne sais pas ».", ar: "لنتعارف! سأطرح عليك بعض الأسئلة لأعرف من أين نبدأ. هذا ليس امتحانا: أجب بهدوء، وإذا لم تعرف اكتب « لا أعرف ».", darija: "يالله نتعرفو! غادي نسولك شي أسئلة باش نعرف منين نبداو. هادي ماشي نقطة: جاوب بالراحة، وإلا ما عرفتيش كتب « ما عرفتش »." },
+  placementNext: { fr: "Merci ! Question suivante :", ar: "شكرا! السؤال التالي:", darija: "شكرا! السؤال اللي من بعد:" },
+  placementDone: { fr: "Merci, j'ai ce qu'il faut pour préparer ton parcours personnalisé !", ar: "شكرا، لدي ما يكفي لإعداد مسارك الشخصي!", darija: "شكرا، عندي داكشي اللي خاصني باش نوجد ليك المسار ديالك!" },
+} satisfies Record<string, Localized | Localized[]>;
+
+const DONT_KNOW = /(je (ne )?sais pas|sais pas|j'?sais pas|aucune idée|لا أعرف|لا اعرف|ما عرفتش|معرفتش|ماعرفتش|i don'?t know)/i;
+
+/* ---------- helpers ---------- */
+function exerciseMessage(ex: Exercise, lang: Lang): TutorMessage {
+  return { role: "tutor", text: t(ex.prompt, lang === "darija" ? "ar" : lang), scene: ex.scene, kind: "exercise" };
+}
+
+function newExercise(s: Session, skill: Skill, model: Model): Exercise {
+  const st = model[skill.id] ?? emptyState(skill.id);
+  const diff = s.mode === "placement" ? 2 : difficultyFor(st);
+  s.seed = (s.seed * 1103515245 + 12345) % 2147483647;
+  return generateExercise(skill.id, skill.generator, diff, s.seed);
+}
+
+function explainMessage(skill: Skill, lang: Lang, variant: number, s: Session, model: Model): TutorMessage {
+  const v = variant % 3;
+  if (v === 0) return { role: "tutor", text: t(skill.explanation, lang), kind: "explain" };
+  if (v === 1) return { role: "tutor", text: t(skill.realLifeExample, lang), kind: "explain" };
+  // Variante 2 : exemple résolu au tableau.
+  const worked = newExercise(s, skill, model);
+  return { role: "tutor", text: t(worked.prompt, lang === "darija" ? "ar" : lang), scene: worked.scene, steps: worked.steps.map((x) => t(x, lang === "darija" ? "ar" : lang)), kind: "explain" };
+}
+
+function skillTitle(skill: Skill, lang: Lang) {
+  return t(skill.title, lang === "darija" ? "ar" : lang);
+}
+
+/* ---------- moteur ---------- */
+export function createSession(p: { id: string; childId: string; mode: Mode; lang: Lang; grade: number; maxMinutes: number; now: Date; seed?: number }): Session {
+  return {
+    id: p.id, childId: p.childId, mode: p.mode, lang: p.lang, grade: p.grade,
+    startedAt: p.now.toISOString(), maxMinutes: p.maxMinutes, phase: "running",
+    skillId: null, exercise: null, hintIndex: 0, explainVariant: 0, probe: null,
+    recent: {}, correctInARow: 0, attempts: [], placement: null,
+    seed: p.seed ?? (p.now.getTime() % 2147483647), exercisesOnSkill: 0, practiced: [], returnStack: [],
+  };
+}
+
+export function tutorStep(session: Session, model: Model, action: Action, skills: Skill[], now: Date): StepResult {
+  const s: Session = structuredClone(session);
+  const m: Model = structuredClone(model);
+  const out: TutorMessage[] = [];
+  const events: StepResult["events"] = [];
+  const L = s.lang;
+  const byId = new Map(skills.map((k) => [k.id, k]));
+  const say = (l: Localized, kind: TutorMessage["kind"] = "info") => out.push({ role: "tutor", text: t(l, L), kind });
+
+  if (s.phase === "ended") return { session: s, model: m, messages: [], events };
+
+  const elapsedMin = (now.getTime() - new Date(s.startedAt).getTime()) / 60000;
+  if (action.type !== "start" && elapsedMin >= s.maxMinutes && s.mode !== "placement") {
+    say(PHRASES.timeUp);
+    return finish(s, m, out, events, byId, now);
+  }
+
+  const goToSkill = (id: string, intro?: Localized) => {
+    const skill = byId.get(id)!;
+    s.skillId = id; s.hintIndex = 0; s.exercisesOnSkill = 0; s.correctInARow = 0;
+    if (!s.practiced.includes(id)) s.practiced.push(id);
+    if (intro) say(intro);
+    out.push({ role: "tutor", text: `📘 ${skillTitle(skill, L)}`, kind: "info" });
+    if (!s.probe) out.push(explainMessage(skill, L, s.explainVariant, s, m));
+    s.exercise = newExercise(s, skill, m);
+    out.push(exerciseMessage(s.exercise, L));
+  };
+
+  /* ----- évaluation initiale ----- */
+  if (s.mode === "placement") {
+    if (action.type === "start") {
+      s.placement = startPlacement(s.grade);
+      say(PHRASES.placementIntro);
+    } else if (action.type === "answer" && s.exercise && s.placement) {
+      out.unshift({ role: "child", text: action.text });
+      const given = DONT_KNOW.test(action.text) ? null : parseAnswer(action.text, s.exercise.answer.kind);
+      if (!given && !DONT_KNOW.test(action.text)) { say(PHRASES.notUnderstood); return { session: s, model: m, messages: out, events }; }
+      const ok = !!given && answersEqual(given, s.exercise.answer);
+      s.attempts.push({ skillId: s.exercise.skillId, exerciseId: s.exercise.id, correct: ok, hintsUsed: 0, at: now.toISOString(), given: action.text });
+      s.placement = recordPlacement(s.placement, s.exercise.skillId, ok, skills);
+    } else if (action.type === "end" && s.placement) {
+      s.placement.maxItems = s.placement.itemsAsked;
+    }
+    const nextId = s.placement ? nextPlacementSkill(s.placement, skills) : null;
+    if (!nextId) {
+      const rep = finishPlacement(s.placement!, skills, now);
+      Object.assign(m, rep.model);
+      say(PHRASES.placementDone);
+      events.push({ type: "placement_done", data: { mastered: rep.mastered, fragile: rep.fragile, gaps: rep.gaps } });
+      s.phase = "ended";
+      s.exercise = null;
+      return { session: s, model: m, messages: out, events };
+    }
+    if (action.type !== "start") say(PHRASES.placementNext);
+    s.skillId = nextId;
+    s.exercise = newExercise(s, byId.get(nextId)!, m);
+    out.push(exerciseMessage(s.exercise, L));
+    return { session: s, model: m, messages: out, events };
+  }
+
+  /* ----- cours / révision ----- */
+  switch (action.type) {
+    case "start": {
+      const nextAct = pickNext(skills, m, now, s.grade);
+      if (!nextAct) { say(PHRASES.done); return finish(s, m, out, events, byId, now); }
+      out.push({ role: "tutor", text: `${t(PHRASES.hello, L)} ${skillTitle(byId.get(nextAct.skillId)!, L)}.`, kind: "info" });
+      goToSkill(nextAct.skillId, nextAct.reason === "review" ? PHRASES.review : undefined);
+      break;
+    }
+    case "hint": {
+      if (!s.exercise) break;
+      if (s.hintIndex < s.exercise.hints.length) {
+        out.push({ role: "tutor", text: `💡 ${t(s.exercise.hints[s.hintIndex], L === "darija" ? "ar" : L)}`, kind: "hint", scene: s.hintIndex === s.exercise.hints.length - 1 ? s.exercise.scene : undefined });
+        s.hintIndex++;
+      } else say(PHRASES.noMoreHints);
+      break;
+    }
+    case "explain_again": {
+      if (!s.skillId) break;
+      s.explainVariant++;
+      // Une autre explication, éventuellement en darija si l'enfant n'avait pas compris en arabe/français.
+      const lang: Lang = s.explainVariant % 3 === 0 && L !== "darija" ? "darija" : L;
+      out.push(explainMessage(byId.get(s.skillId)!, lang, s.explainVariant, s, m));
+      if (s.exercise) out.push(exerciseMessage(s.exercise, L));
+      break;
+    }
+    case "answer": {
+      if (!s.exercise || !s.skillId) break;
+      out.push({ role: "child", text: action.text });
+      const ex = s.exercise;
+      const dontKnow = DONT_KNOW.test(action.text);
+      const given = dontKnow ? null : parseAnswer(action.text, ex.answer.kind);
+      if (!given && !dontKnow) { say(PHRASES.notUnderstood); break; }
+      const ok = !!given && answersEqual(given, ex.answer);
+      const mis = given && !ok ? diagnoseError(ex, given) : null;
+      const skillId = ex.skillId;
+      // Dans un sondage de prérequis, seule la 1re tentative compte pour le modèle.
+      const finalAttempt = ok || dontKnow || s.hintIndex >= ex.hints.length;
+      if (ok || finalAttempt) {
+        m[skillId] = updateState(m[skillId] ?? emptyState(skillId), ok, now, { hintsUsed: s.hintIndex, misconception: mis?.code });
+        s.recent[skillId] = [...(s.recent[skillId] ?? []), ok].slice(-5);
+        s.attempts.push({ skillId, exerciseId: ex.id, correct: ok, hintsUsed: s.hintIndex, misconception: mis?.code, at: now.toISOString(), given: action.text });
+        events.push({ type: "attempt", data: { skillId, correct: ok, misconception: mis?.code, hints: s.hintIndex } });
+      } else if (mis) {
+        m[skillId] = { ...(m[skillId] ?? emptyState(skillId)), errors: { ...(m[skillId]?.errors ?? {}), [mis.code]: ((m[skillId]?.errors ?? {})[mis.code] ?? 0) + 1 } };
+      }
+
+      /* Sondage de prérequis en cours */
+      if (s.probe) {
+        s.probe.asked++;
+        if (ok) s.probe.okCount++;
+        // Pendant un sondage : une seule chance par item, pas d'indices ; 2 réussites = base solide.
+        const decided = s.probe.asked >= 2 || !ok;
+        if (!decided) {
+          say(PHRASES.praise[s.attempts.length % 3], "praise");
+          s.exercise = newExercise(s, byId.get(skillId)!, m); s.hintIndex = 0;
+          out.push(exerciseMessage(s.exercise, L));
+          break;
+        }
+        const solid = s.probe.okCount >= 2;
+        const current = s.probe.stack.shift()!;
+        if (!solid) {
+          // Lacune trouvée : on enseigne ce prérequis, puis on reviendra.
+          events.push({ type: "gap_found", data: { skillId: current, from: s.probe.returnTo } });
+          const returnTo = s.probe.returnTo;
+          s.probe = null;
+          s.explainVariant = 0;
+          s.returnStack.push(returnTo);
+          goToSkill(current, PHRASES.probeGap);
+          break;
+        }
+        if (s.probe.stack.length) {
+          s.probe.asked = 0; s.probe.okCount = 0;
+          const nxt = s.probe.stack[0];
+          say(PHRASES.probe);
+          s.skillId = nxt; s.hintIndex = 0;
+          s.exercise = newExercise(s, byId.get(nxt)!, m);
+          out.push(exerciseMessage(s.exercise, L));
+          break;
+        }
+        const back = s.probe.returnTo;
+        s.probe = null;
+        s.explainVariant++;
+        s.recent[back] = [];
+        say(PHRASES.probeOk);
+        goToSkill(back);
+        break;
+      }
+
+      if (ok) {
+        say(s.hintIndex > 0 ? PHRASES.praiseWithHints : PHRASES.praise[s.attempts.length % 3], "praise");
+        s.correctInARow++;
+        s.exercisesOnSkill++;
+        const mastered = level(m[skillId]) === "mastered" && s.correctInARow >= 3;
+        if (mastered) {
+          events.push({ type: "skill_mastered", data: { skillId } });
+          if (s.returnStack.length) {
+            const back = s.returnStack.pop()!;
+            s.recent[back] = [];
+            say(PHRASES.returnTo);
+            goToSkill(back);
+            break;
+          }
+          const nextAct = pickNext(skills, m, now, s.grade, [skillId]);
+          if (!nextAct) { say(PHRASES.done); return finish(s, m, out, events, byId, now); }
+          goToSkill(nextAct.skillId, nextAct.reason === "review" ? PHRASES.review : PHRASES.mastered);
+          break;
+        }
+        s.exercise = newExercise(s, byId.get(skillId)!, m);
+        s.hintIndex = 0;
+        out.push(exerciseMessage(s.exercise, L));
+        break;
+      }
+
+      // Mauvaise réponse
+      if (mis) out.push({ role: "tutor", text: `🔎 ${t(mis.label, L === "darija" ? "ar" : L)}`, kind: "correction" });
+      const st = m[skillId] ?? emptyState(skillId);
+      if (finalAttempt && shouldDiagnose(st, s.recent[skillId] ?? [])) {
+        const stack = prerequisitesToProbe(skillId, skills, m, mis?.suspectSkill);
+        if (stack.length) {
+          say(PHRASES.showSolution, "correction");
+          out.push({ role: "tutor", text: t(ex.prompt, L === "darija" ? "ar" : L), steps: ex.steps.map((x) => t(x, L === "darija" ? "ar" : L)), scene: ex.scene, kind: "correction" });
+          s.probe = { stack, returnTo: skillId, okCount: 0, asked: 0 };
+          events.push({ type: "diagnosis_started", data: { skillId, probe: stack } });
+          say(PHRASES.probe);
+          s.skillId = stack[0]; s.hintIndex = 0;
+          s.exercise = newExercise(s, byId.get(stack[0])!, m);
+          out.push(exerciseMessage(s.exercise, L));
+          break;
+        }
+      }
+      if (!finalAttempt) {
+        say(PHRASES.wrong);
+        out.push({ role: "tutor", text: `💡 ${t(ex.hints[s.hintIndex], L === "darija" ? "ar" : L)}`, kind: "hint" });
+        s.hintIndex++;
+        break;
+      }
+      say(PHRASES.showSolution, "correction");
+      out.push({ role: "tutor", text: t(ex.prompt, L === "darija" ? "ar" : L), steps: ex.steps.map((x) => t(x, L === "darija" ? "ar" : L)), scene: ex.scene, kind: "correction" });
+      say(PHRASES.tryAnother);
+      s.correctInARow = 0;
+      s.exercise = newExercise(s, byId.get(skillId)!, m);
+      s.hintIndex = 0;
+      out.push(exerciseMessage(s.exercise, L));
+      break;
+    }
+    case "end":
+      return finish(s, m, out, events, byId, now);
+  }
+  return { session: s, model: m, messages: out, events };
+}
+
+function finish(s: Session, m: Model, out: TutorMessage[], events: StepResult["events"], byId: Map<string, Skill>, now: Date): StepResult {
+  s.phase = "ended";
+  s.exercise = null;
+  const total = s.attempts.length;
+  const ok = s.attempts.filter((a) => a.correct).length;
+  const lines = s.practiced.map((id) => {
+    const lvl = level(m[id]);
+    const icon = lvl === "mastered" ? "✅" : lvl === "fragile" ? "🟡" : "🔴";
+    return `${icon} ${t(byId.get(id)!.title, s.lang === "darija" ? "ar" : s.lang)}`;
+  });
+  const mis = [...new Set(s.attempts.map((a) => a.misconception).filter(Boolean))];
+  const head = { fr: `Bilan : ${ok} bonne(s) réponse(s) sur ${total}.`, ar: `الحصيلة: ${ok} أجوبة صحيحة من ${total}.`, darija: `الحصيلة: ${ok} أجوبة صحيحة من ${total}.` };
+  out.push({ role: "tutor", text: [t(head, s.lang), ...lines].join("\n"), kind: "summary" });
+  events.push({ type: "session_summary", data: { total, correct: ok, practiced: s.practiced, misconceptions: mis, minutes: Math.round((now.getTime() - new Date(s.startedAt).getTime()) / 60000) } });
+  return { session: s, model: m, messages: out, events };
+}

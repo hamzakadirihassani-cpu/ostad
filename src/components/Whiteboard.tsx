@@ -1,0 +1,149 @@
+"use client";
+/**
+ * Tableau blanc : rend une scène déclarative (calcul posé, blocs base 10, groupes,
+ * partage, fractions…) en SVG animé, révèle la correction étape par étape en
+ * synchronisation avec la voix, et offre une couche de dessin libre pour l'enfant.
+ */
+import { useEffect, useRef, useState } from "react";
+import type { Scene, SceneItem } from "@/engine/whiteboard";
+
+const C = { ink: "#1f2937", accent: "#0f766e", sun: "#f2a541", soft: "#d7efe9", muted: "#9ca3af" };
+
+function Column({ a, b, op }: { a: number; b: number; op: string }) {
+  const w = Math.max(String(a).length, String(b).length) + 1;
+  const x = (i: number) => 60 + i * 34;
+  const row = (n: number, y: number) => String(n).padStart(w, " ").split("").map((d, i) => (
+    <text key={i} x={x(i)} y={y} fontSize="34" fontWeight="700" textAnchor="middle" fill={C.ink}>{d.trim()}</text>
+  ));
+  return (
+    <g className="anim-in">
+      {row(a, 70)}
+      <text x={x(0) - 4} y={118} fontSize="34" fontWeight="700" textAnchor="middle" fill={C.accent}>{op}</text>
+      {row(b, 118)}
+      <line x1={x(0) - 22} x2={x(w - 1) + 20} y1={136} y2={136} stroke={C.ink} strokeWidth="3" strokeDasharray="400" style={{ animation: "draw .8s ease both" }} />
+      {Array.from({ length: w }).map((_, i) => <rect key={i} x={x(i) - 15} y={146} width={30} height={40} rx={6} fill="none" stroke={C.muted} strokeDasharray="4 4" />)}
+    </g>
+  );
+}
+
+function Blocks({ value, x0 }: { value: number; x0: number }) {
+  const tens = Math.floor(value / 10), units = value % 10;
+  return (
+    <g className="anim-in">
+      {Array.from({ length: tens }).map((_, i) => <rect key={i} x={x0 + i * 14} y={30} width={10} height={100} rx={2} fill={C.accent} />)}
+      {Array.from({ length: units }).map((_, i) => <rect key={i} x={x0 + tens * 14 + 6 + (i % 3) * 12} y={100 - Math.floor(i / 3) * 12} width={10} height={10} rx={2} fill={C.sun} />)}
+      <text x={x0} y={160} fontSize="26" fontWeight="700" fill={C.ink}>{value}</text>
+    </g>
+  );
+}
+
+function Item({ it, idx }: { it: SceneItem; idx: number }) {
+  switch (it.type) {
+    case "column": return <Column {...it} />;
+    case "blocks": return <Blocks value={it.value} x0={20 + idx * 220} />;
+    case "place_value": {
+      const [c, d, u] = String(it.value).padStart(3, "0").split("");
+      return (
+        <g className="anim-in">
+          {[["centaines", c, C.accent], ["dizaines", d, C.sun], ["unités", u, "#7c3aed"]].map(([l, v, col], i) => (
+            <g key={i}>
+              <rect x={30 + i * 110} y={40} width={100} height={110} rx={12} fill="#fff" stroke={col as string} strokeWidth="3" />
+              <text x={80 + i * 110} y={64} fontSize="14" textAnchor="middle" fill={C.muted}>{l}</text>
+              <text x={80 + i * 110} y={125} fontSize="48" fontWeight="800" textAnchor="middle" fill={col as string}>{v}</text>
+            </g>
+          ))}
+        </g>
+      );
+    }
+    case "groups": return (
+      <g>
+        {Array.from({ length: it.groups }).map((_, g) => (
+          <g key={g} className="anim-in" style={{ animationDelay: `${g * 0.25}s` }}>
+            <rect x={20 + g * 78} y={40} width={70} height={90} rx={16} fill={C.soft} />
+            {Array.from({ length: it.size }).map((_, i) => <circle key={i} cx={38 + g * 78 + (i % 2) * 22} cy={60 + Math.floor(i / 2) * 22} r={8} fill={C.accent} />)}
+          </g>
+        ))}
+      </g>
+    );
+    case "array": return (
+      <g className="anim-in">
+        {Array.from({ length: it.rows }).map((_, r) => Array.from({ length: it.cols }).map((_, c) => (
+          <circle key={`${r}-${c}`} cx={40 + c * 26} cy={40 + r * 26} r={9} fill={r % 2 ? C.sun : C.accent} />
+        )))}
+        <text x={40} y={60 + it.rows * 26} fontSize="16" fill={C.muted}>{it.rows} rangées de {it.cols}</text>
+      </g>
+    );
+    case "share": {
+      const shown = Math.min(it.total, 60);
+      return (
+        <g>
+          {Array.from({ length: it.people }).map((_, p) => (
+            <g key={p}>
+              <circle cx={50 + p * (360 / it.people)} cy={150} r={18} fill={C.soft} stroke={C.accent} strokeWidth="2" />
+              <text x={50 + p * (360 / it.people)} y={156} fontSize="16" textAnchor="middle">🙂</text>
+            </g>
+          ))}
+          {Array.from({ length: shown }).map((_, i) => (
+            <circle key={i} className="anim-in" style={{ animationDelay: `${i * 0.04}s` }} cx={30 + (i % 15) * 26} cy={34 + Math.floor(i / 15) * 22} r={8} fill={C.sun} />
+          ))}
+        </g>
+      );
+    }
+    case "fraction_bar": {
+      const w = 360 / it.den;
+      return (
+        <g className="anim-in">
+          {Array.from({ length: it.den }).map((_, i) => <rect key={i} x={30 + i * w} y={60} width={w} height={70} fill={i < it.num ? C.sun : "#fff"} stroke={C.ink} strokeWidth="2" />)}
+        </g>
+      );
+    }
+    case "text": return <text x={20} y={60} fontSize="24">{it.text}</text>;
+  }
+}
+
+export function Whiteboard({ scene, steps, activeStep }: { scene: Scene | null; steps: string[]; activeStep: number }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [drawing, setDrawing] = useState(false);
+  const [penOn, setPenOn] = useState(false);
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const ro = new ResizeObserver(() => { c.width = c.clientWidth * devicePixelRatio; c.height = c.clientHeight * devicePixelRatio; });
+    ro.observe(c);
+    return () => ro.disconnect();
+  }, []);
+  useEffect(() => { clear(); }, [scene]);
+
+  const pos = (e: React.PointerEvent) => {
+    const r = canvas.current!.getBoundingClientRect();
+    return [(e.clientX - r.left) * devicePixelRatio, (e.clientY - r.top) * devicePixelRatio] as const;
+  };
+  const clear = () => { const c = canvas.current; c?.getContext("2d")?.clearRect(0, 0, c.width, c.height); };
+
+  return (
+    <div className="board" aria-label="Tableau blanc">
+      <div className="board-title">{scene?.title ?? "Tableau"}</div>
+      <svg className="scene" viewBox="0 0 420 240" preserveAspectRatio="xMidYMid meet" aria-hidden>
+        {scene?.items.map((it, i) => <Item key={`${scene.title}-${i}`} it={it} idx={i} />)}
+      </svg>
+      <canvas
+        ref={canvas}
+        style={{ pointerEvents: penOn ? "auto" : "none" }}
+        onPointerDown={(e) => { setDrawing(true); const ctx = canvas.current!.getContext("2d")!; const [x, y] = pos(e); ctx.beginPath(); ctx.moveTo(x, y); }}
+        onPointerMove={(e) => { if (!drawing) return; const ctx = canvas.current!.getContext("2d")!; const [x, y] = pos(e); ctx.lineTo(x, y); ctx.strokeStyle = "#7c3aed"; ctx.lineWidth = 4 * devicePixelRatio; ctx.lineCap = "round"; ctx.stroke(); }}
+        onPointerUp={() => setDrawing(false)}
+        onPointerLeave={() => setDrawing(false)}
+      />
+      {steps.length > 0 && (
+        <div className="steps" aria-live="polite">
+          {steps.slice(0, activeStep + 1).map((s, i) => <div key={i} className="step" dir="auto"><bdi>{s}</bdi></div>)}
+        </div>
+      )}
+      <div className="board-tools">
+        <button className={`btn ${penOn ? "btn-sun" : ""}`} onClick={() => setPenOn(!penOn)} aria-pressed={penOn}>✏️ {penOn ? "Dessin activé" : "Dessiner"}</button>
+        <button className="btn" onClick={clear} aria-label="Effacer le dessin">🧽</button>
+      </div>
+    </div>
+  );
+}
