@@ -25,6 +25,11 @@ export default async function Home() {
         </div>
         <div id="parents" style={{ display: "grid", gap: 16 }}>
           <div style={{ display: "flex", gap: 12, alignItems: "center" }}><Avatar size={64} /><p style={{ margin: 0 }}><strong>« 42 ÷ 6 ? Cherchons ensemble dans la table de 6… »</strong></p></div>
+          <form method="post" action="/api/demo" className="card" style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+            <strong style={{ flex: 1, minWidth: 180 }}>Essayer tout de suite, sans compte</strong>
+            <select name="grade" defaultValue="3" className="btn" aria-label="Année">{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g === 1 ? "1re" : `${g}e`} année</option>)}</select>
+            <button type="submit" className="btn btn-primary">Ouvrir la classe ▶</button>
+          </form>
           <AuthForm />
         </div>
       </section>

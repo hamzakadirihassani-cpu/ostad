@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { q } from "./db";
 
 const COOKIE = "ostad_session";
@@ -40,7 +40,10 @@ export async function startAuthSession(parentId: string) {
   const token = crypto.randomBytes(32).toString("base64url");
   const expires = new Date(Date.now() + 30 * 86400000);
   q.run("INSERT INTO auth_sessions (token_hash, parent_id, expires_at) VALUES (?,?,?)", sha(token), parentId, expires.toISOString());
-  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", expires });
+  // Cookie « Secure » seulement en HTTPS (sinon refusé en http://192.168.x.x et la connexion boucle).
+  const h = await headers();
+  const secure = (h.get("x-forwarded-proto") ?? "").split(",")[0].trim() === "https";
+  (await cookies()).set(COOKIE, token, { httpOnly: true, sameSite: "lax", secure, path: "/", expires });
 }
 
 export async function endAuthSession() {
