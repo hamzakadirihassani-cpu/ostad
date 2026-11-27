@@ -100,3 +100,12 @@ p { margin: 0 0 10px; }
 main ul { list-style: disc; padding-inline-start: 20px; margin: 6px 0 12px; }
 main ol { list-style: decimal; }
 .chat-log ol { list-style: decimal; }
+
+/* ---------- Avatar professeur ---------- */
+.teacher-stage { display: flex; align-items: center; gap: 14px; padding: 12px 16px 0; flex-wrap: wrap; }
+.teacher-stage figure { flex: 0 0 auto; }
+.teacher-pick { display: grid; gap: 8px; }
+.avatar-badge { position: absolute; inset-inline-start: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.9); border-radius: 999px; padding: 3px 10px 3px 4px; font-size: 13px; font-weight: 700; }
+.state-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.state-speaking { background: var(--ok); } .state-listening { background: var(--accent); } .state-thinking { background: var(--sun); }
+@media (max-width: 900px) { .teacher-stage figure { width: 150px !important; } }

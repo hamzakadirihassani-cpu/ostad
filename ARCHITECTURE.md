@@ -45,3 +45,10 @@ Curriculum (code, versionné) : `Program { country, grades, subjects, skills[], 
 - Limitation de débit en mémoire (une instance) ; Redis en multi-instance.
 - `node:sqlite` est marqué expérimental dans Node 22 (avertissement au démarrage).
 - La caméra en direct n'est pas implémentée (photo uniquement).
+
+## Avatars parlants (Prof. Amine / Prof. Salma)
+- **Hors ligne, une fois** : `scripts/avatar/detect.html` (Face Mesh 478 pts via `@vladmandic/human`, MIT) → `scripts/avatar/<nom>.landmarks.json` ; `node scripts/avatar/build.mjs amine salma` → maillage triangulé (Delaunator, ISC) + poids (tête, mâchoire, commissures, sourcils, lèvre sup.) dans `public/avatars/<nom>.json` (≈ 40 ko).
+- **Navigateur, temps réel** : `TalkingAvatar.tsx` (WebGL 1) déforme la photo ; cavité buccale + bande des dents sous le maillage ; repli image fixe si WebGL absent ; pause quand l'onglet est caché.
+- **Lèvres** : `lib/avatar/visemes.ts` — visèmes depuis le texte (FR/AR/EN/darija), recalés sur `SpeechSynthesisUtterance.onboundary`.
+- **Visage** : `lib/avatar/motion.ts` — bruit lissé non périodique (tête), clignements aléatoires (parfois doubles), saccades, sourcils ; états `idle / listening / thinking / speaking`.
+- Coût : 0 (aucun serveur, aucune vidéo, voix du navigateur). Changer de photo : remplacer `public/avatars/<nom>.webp` (512×512), relancer détection + build.

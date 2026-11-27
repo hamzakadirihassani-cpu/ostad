@@ -2,7 +2,7 @@
 
 Tous les résultats ci-dessous proviennent de commandes réellement exécutées dans cette session.
 
-## Tests unitaires et d'intégration — `npm test` (Vitest) : **55/55 réussis** (+ 6 tests IA réels, lancés à part)
+## Tests unitaires et d'intégration — `npm test` (Vitest) : **63/63 réussis** (+ 6 tests IA réels, lancés à part)
 | Fichier | Tests | Couvre |
 |---|---|---|
 | `tests/exercises.test.ts` | 15 | 78 000 exercices (13 générateurs × 3 difficultés × 2 000 graines) validés par le solveur indépendant ; contraintes (retenue présente/absente, reste < diviseur…) ; falsification rejetée ; lecture des réponses (chiffres ٠-٩, « 7 والباقي 3 », « 3 sur 4 ») ; 9 erreurs typiques diagnostiquées ; énoncé ne trahissant pas la réponse ; exercices depuis données |
@@ -35,6 +35,11 @@ Exécuté le 2026-11-27 avec la clé fournie.
 - E2E complet avec Gemini actif : SUCCÈS ; la question libre passe par Gemini et est journalisée dans `ai_usage`.
 
 Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'explication de référence de la division contient « 42 ÷ 6 = 7 » ; si l'exercice tiré était 42 ÷ 6, l'explication (et le texte de repli) donnaient la réponse. Le moteur écarte désormais tout exercice qui reprend l'exemple chiffré (test sur 900 séances) et le repli n'affiche plus un exemple contenant la réponse.
+
+## Avatars parlants (`tests/avatar.test.ts` + `tests/e2e/avatar.mjs`)
+- Unitaires (8) : visèmes FR/AR/darija/EN (ouvertures et fermetures m/b/p/م/ب), recalage sur les mots, clignements irréguliers (> 15 en 2 min, aucun intervalle fixe), tête sans période, regard vers le haut en réflexion, sourcils levés à l'écoute, image intacte au repos, lèvre inférieure seule qui descend, corps immobile.
+- Navigateur (Chromium, WebGL logiciel) : avatar chargé, **60 images/s**, mâchoire de −0,27 à 0,92 pendant une phrase, refermée en fin de parole, états parole/écoute, arabe, changement de professeur, aucune erreur JS. Parcours E2E complet toujours vert.
+- **Non testé** : synchronisation avec une vraie voix (le navigateur de test n'a pas de synthèse vocale — la parole a été simulée via la même interface que les événements de la voix), rendu sur vrais téléphones.
 
 ## NON testé (et pourquoi)
 | Élément | Raison |

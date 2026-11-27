@@ -7,7 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scene } from "@/engine/whiteboard";
 import type { TutorMessage } from "@/engine/tutor";
-import { Avatar } from "./Avatar";
+import { TalkingAvatar, type TalkingAvatarHandle } from "./TalkingAvatar";
+
+const TEACHERS = { amine: { label: "Prof. Amine", pitch: 0.9, voiceHint: /male|homme|hamed|thomas|daniel|maged|tarik/i }, salma: { label: "Prof. Salma", pitch: 1.1, voiceHint: /female|femme|amelie|amélie|audrey|laila|salma|zeina|mariam|google/i } } as const;
 import { Whiteboard } from "./Whiteboard";
 
 type Lang = "fr" | "ar" | "darija";
@@ -42,6 +44,11 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
   const [error, setError] = useState<string | null>(null);
   const [voiceOn, setVoiceOn] = useState(true);
   const [speaking, setSpeaking] = useState(false);
+  const [teacher, setTeacher] = useState<keyof typeof TEACHERS>("salma");
+  const [inputActive, setInputActive] = useState(false);
+  const avatarRef = useRef<TalkingAvatarHandle>(null);
+  useEffect(() => { try { const t = localStorage.getItem("ostad.teacher"); if (t === "amine" || t === "salma") setTeacher(t); } catch {} }, []);
+  useEffect(() => { (window as unknown as { __ostadAvatar?: unknown }).__ostadAvatar = avatarRef.current; });
   const [listening, setListening] = useState(false);
   const [hw, setHw] = useState({ a: "", op: "+", b: "" });
   const [hwItems, setHwItems] = useState<{ text: string; operation: string; a: number; b: number }[]>([]);
@@ -52,7 +59,7 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
 
   useEffect(() => { logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: "smooth" }); }, [log]);
 
-  const stopVoice = () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); setSpeaking(false); };
+  const stopVoice = () => { if (typeof window !== "undefined") window.speechSynthesis?.cancel(); avatarRef.current?.speakEnd(); setSpeaking(false); };
 
   /** Lit une file de textes ; `onEach(i)` permet de synchroniser l'affichage des étapes au tableau. */
   const speakQueue = useCallback((texts: string[], onEach?: (i: number) => void) => {
@@ -60,17 +67,21 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
     window.speechSynthesis.cancel();
     const voices = window.speechSynthesis.getVoices();
     const want = VOICE_LANG[lang];
-    const voice = voices.find((v) => v.lang === want) ?? voices.find((v) => v.lang.startsWith(want.slice(0, 2)));
+    const sameLang = voices.filter((v) => v.lang === want).concat(voices.filter((v) => v.lang.startsWith(want.slice(0, 2))));
+    const voice = sameLang.find((v) => TEACHERS[teacher].voiceHint.test(v.name)) ?? sameLang[0];
     texts.forEach((txt, i) => {
       const u = new SpeechSynthesisUtterance(txt.replace(/[📘💡🔎✅🟡🔴🙂]/gu, ""));
       u.lang = voice?.lang ?? want;
       if (voice) u.voice = voice;
       u.rate = 0.95;
-      u.onstart = () => { setSpeaking(true); onEach?.(i); };
-      u.onend = () => { if (i === texts.length - 1) setSpeaking(false); };
+      u.pitch = TEACHERS[teacher].pitch;
+      u.onstart = () => { setSpeaking(true); onEach?.(i); avatarRef.current?.speakStart(u.text, u.rate); };
+      u.onboundary = (e) => avatarRef.current?.boundary(e.charIndex);
+      u.onend = () => { avatarRef.current?.speakEnd(); if (i === texts.length - 1) setSpeaking(false); };
+      u.onerror = () => { avatarRef.current?.speakEnd(); setSpeaking(false); };
       window.speechSynthesis.speak(u);
     });
-  }, [voiceOn, lang]);
+  }, [voiceOn, lang, teacher]);
 
   const absorb = useCallback((msgs: TutorMessage[]) => {
     setLog((l) => [...l, ...msgs]);
@@ -156,10 +167,17 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
       <div className="classroom">
         <Whiteboard scene={scene} steps={steps} activeStep={activeStep} />
         <section className="chat" aria-label="Conversation avec Ostad">
+          <div className="teacher-stage">
+            <TalkingAvatar ref={avatarRef} name={teacher} label={TEACHERS[teacher].label} size={220} state={speaking ? "speaking" : busy ? "thinking" : (inputActive || listening) ? "listening" : "idle"} />
+            <div className="teacher-pick" role="radiogroup" aria-label="Choisir le professeur">
+              {(Object.keys(TEACHERS) as (keyof typeof TEACHERS)[]).map((k) => (
+                <button key={k} role="radio" aria-checked={teacher === k} className={`btn ${teacher === k ? "btn-primary" : ""}`} onClick={() => { stopVoice(); setTeacher(k); try { localStorage.setItem("ostad.teacher", k); } catch {} }}>{TEACHERS[k].label}</button>
+              ))}
+            </div>
+          </div>
           <header className="chat-head">
-            <Avatar speaking={speaking} />
             <div style={{ flex: 1 }}>
-              <strong>Ostad</strong> <span className="tag tag-ai">IA</span>
+              <strong>{TEACHERS[teacher].label}</strong> <span className="tag tag-ai">IA</span>
               <div className="muted" style={{ fontSize: 13 }}>{childName}</div>
             </div>
             <select aria-label="Langue" value={lang} onChange={(e) => { stopVoice(); setLang(e.target.value as Lang); }} className="btn" style={{ paddingInline: 10 }}>
@@ -217,7 +235,7 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
                 <button className="btn btn-ghost" onClick={() => { stopVoice(); call({ type: "end" }); }} disabled={busy}>{t.end}</button>
               </div>
               <form className="chat-input" onSubmit={(e) => { e.preventDefault(); send(); }}>
-                <input value={input} onChange={(e) => { setInput(e.target.value); if (speaking) stopVoice(); }} placeholder={t.placeholder} aria-label={t.placeholder} autoComplete="off" />
+                <input value={input} onFocus={() => setInputActive(true)} onBlur={() => setInputActive(false)} onChange={(e) => { setInput(e.target.value); if (speaking) stopVoice(); }} placeholder={t.placeholder} aria-label={t.placeholder} autoComplete="off" />
                 <button type="button" className={`btn ${listening ? "mic-on" : ""}`} onClick={toggleMic} aria-pressed={listening} aria-label={t.mic}>🎤</button>
                 <button type="submit" className="btn btn-primary" disabled={busy || !input.trim()}>{t.send}</button>
               </form>

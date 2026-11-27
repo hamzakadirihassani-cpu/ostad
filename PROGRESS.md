@@ -18,3 +18,5 @@
 - Défaut corrigé : l'explication pouvait contenir la réponse de l'exercice tiré.
 - Clé : stockée seulement dans `.env.local` (ignoré par Git). La clé a été collée dans la conversation : **à révoquer et remplacer**.
 - Reste : tarifs Gemini à renseigner, vraies photos de cahiers, validation enseignants, programme officiel.
+
+- Avatars réalistes animés en temps réel (Prof. Amine, Prof. Salma) : WebGL, lèvres synchronisées, regard, clignements, tête, états écoute/réflexion/parole ; 0 coût serveur. Testés (voir TEST_REPORT.md).
