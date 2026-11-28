@@ -71,7 +71,9 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Cause du changement de voix : voix neuronale Gemini pour les premières phrases, puis quota gratuit épuisé → voix du navigateur. Désormais : voix neuronale seulement si `OSTAD_TTS_NEURAL=1` (quota payant) ; sinon une seule voix du navigateur, choisie une fois et mémorisée par professeur et par langue (`lockedVoice`).
 - Téléphone : la parole n'était jamais lancée quand la liste de voix est vide (fréquent sur mobile) et iOS exige une première parole pendant un appui. Corrigé (voix système utilisée, parole silencieuse de déblocage à chaque appui).
 - Unitaires : `tests/voice.test.ts` (4) → **68/68**. En ligne (`tests/e2e/voice.mjs`, moteur vocal simulé) : ordinateur 7 phrases / **1 voix** ; iPhone 13 sans liste de voix : 7 phrases / **1 voix (système)**, déblocage pendant l'appui ; 0 appel à la voix neuronale. E2E complet en ligne : **SUCCÈS**.
-- **Non vérifié** : écoute sur un vrai téléphone (le mode silencieux de l'iPhone coupe aussi la voix).
+- Suite (même jour) : « Faisons connaissance » semblait bloqué sur téléphone → si le téléphone ne commence pas à parler en 1,5 s, la séance continue (sous-titres) ; file de parole iOS débloquée ; **Prof. Salma = voix de femme obligatoire** (Amine = voix d'homme), voix mal mémorisée remplacée.
+- Unitaires **73/73**. En ligne, `tests/e2e/voice.mjs` (moteur vocal simulé) : ordinateur → 1 voix (Denise, femme) ; iPhone avec Thomas en 1er → 1 voix (Audrey, femme) ; iPhone file bloquée → OK ; téléphone sans liste → voix système aiguë ; téléphone muet → 1re question en 6,5 s (avant : ~20 s par phrase). E2E complet en ligne : **SUCCÈS**.
+- **Non vérifié** : écoute sur un vrai téléphone (le mode silencieux de l'iPhone coupe aussi la voix) ; genre des voix Android nommées par code (`fr-fr-x-frc`…) déduit, non vérifié.
 
 ## NON testé (et pourquoi)
 | Élément | Raison |

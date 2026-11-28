@@ -11,8 +11,16 @@ import type { TalkingAvatarHandle } from "@/components/TalkingAvatar";
 
 export type VoiceLang = "fr" | "ar" | "darija";
 const BCP: Record<VoiceLang, string> = { fr: "fr-FR", ar: "ar-SA", darija: "ar-MA" };
-const FEMALE = /female|femme|denise|eloise|vivienne|amelie|amélie|audrey|julie|hortense|salma|zariyah|amany|mouna|hoda|laila|google/i;
-const MALE = /male|homme|henri|remy|rémy|paul|claude|thomas|hamed|jamal|naayf|shakir|tarik/i;
+// Voix connues par genre (Windows, macOS/iOS, Android, Chrome). Salma = toujours une voix de femme.
+const FEMALE = /female|femme|woman|denise|eloise|vivienne|ariane|brigitte|celine|céline|julie|hortense|amelie|amélie|aurelie|aurélie|audrey|marie|chantal|virginie|sylvie|lea|léa|charlotte|josephine|joséphine|coralie|jacqueline|yvette|salma|zariyah|amany|mouna|hoda|laila|leila|mariam|amira|fatima|sana|zeina|layla|hala|noura|fr-fr-x-fra|fr-fr-x-frc|ar-xa-x-arc|google français|google arabic|samantha/i;
+const MALE = /\bmale\b|homme|\bman\b|henri|remy|rémy|paul|claude|thomas|nicolas|daniel|jacques|yannick|antoine|jerome|jérôme|alain|gerard|gérard|maged|majed|hamed|jamal|naayf|shakir|tarik|tariq|omar|hamdan|fr-fr-x-frb|fr-fr-x-frd|ar-xa-x-ard|ar-xa-x-are/i;
+export type TeacherName = "amine" | "salma";
+/** Genre d'une voix d'après son nom : "f", "m" ou null (inconnu). */
+export function voiceGender(name: string): "f" | "m" | null {
+  const f = FEMALE.test(name), m = MALE.test(name.replace(FEMALE, ""));
+  return f && !m ? "f" : m && !f ? "m" : null;
+}
+const wanted = (t: TeacherName) => (t === "salma" ? "f" : "m");
 
 export function speakable(t: string) {
   return t.replace(/[\p{Extended_Pictographic}\u{FE0F}]/gu, "").replace(/\s+/g, " ").trim();
@@ -23,11 +31,12 @@ export function pickBrowserVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang
   const want = BCP[lang];
   const score = (v: SpeechSynthesisVoice) => {
     let s = 0;
-    if (v.lang === want) s += 3; else if (v.lang.toLowerCase().startsWith(want.slice(0, 2))) s += 2; else return -1;
-    if (/natural|neural|online/i.test(v.name)) s += 6;
+    if (v.lang.replace("_", "-") === want) s += 3; else if (v.lang.toLowerCase().startsWith(want.slice(0, 2))) s += 2; else return -1;
+    const g = voiceGender(v.name);
+    if (g && g !== wanted(teacher)) return -1; // jamais une voix d'homme pour Salma (ni de femme pour Amine)
+    if (g === wanted(teacher)) s += 20; // le genre passe avant la qualité
+    if (/natural|neural|online|enhanced|premium|améliorée/i.test(v.name)) s += 6;
     if (/google/i.test(v.name)) s += 3;
-    if ((teacher === "salma" ? FEMALE : MALE).test(v.name)) s += 2;
-    if ((teacher === "salma" ? MALE : FEMALE).test(v.name) && !/google/i.test(v.name)) s -= 2;
     return s;
   };
   return voices.map((v) => [v, score(v)] as const).filter(([, s]) => s >= 0).sort((a, b) => b[1] - a[1])[0]?.[0];
@@ -35,11 +44,11 @@ export function pickBrowserVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang
 
 /** Voix verrouillée : celle déjà mémorisée si elle existe encore, sinon la meilleure. */
 export function lockedVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang, teacher: "amine" | "salma", storedURI: string | null) {
-  const kept = storedURI ? voices.find((v) => v.voiceURI === storedURI) : undefined;
+  const kept = storedURI ? voices.find((v) => v.voiceURI === storedURI && (voiceGender(v.name) ?? wanted(teacher)) === wanted(teacher)) : undefined;
   return kept ?? pickBrowserVoice(voices, lang, teacher);
 }
 
-const storeKey = (lang: VoiceLang, teacher: string) => `ostad_voice_${teacher}_${lang}`;
+const storeKey = (lang: VoiceLang, teacher: string) => `ostad_voice2_${teacher}_${lang}`;
 function readStore(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
 function writeStore(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } }
 
@@ -79,7 +88,7 @@ export class TeacherVoice {
     try {
       const synth = window.speechSynthesis;
       if (synth && !this.primed) {
-        const u = new SpeechSynthesisUtterance(" ");
+        const u = new SpeechSynthesisUtterance("");
         u.volume = 0;
         synth.speak(u);
         this.primed = true;
@@ -176,19 +185,27 @@ export class TeacherVoice {
       // Pas de synthèse vocale : pas de son possible, on n'attend pas inutilement.
       // (Liste de voix vide ≠ muet : sur téléphone, la voix par défaut du système parle quand même.)
       if (!synth) return setTimeout(resolve, Math.min(2600, 700 + text.length * 25));
-      this.resolveCurrent = resolve;
+      let finished = false, started = false;
+      const done = () => { if (finished) return; finished = true; this.avatar()?.speakEnd(); resolve(); };
+      this.resolveCurrent = done;
       const u = new SpeechSynthesisUtterance(text);
       if (v) u.voice = v;
       u.lang = v?.lang ?? BCP[lang];
       u.rate = 0.98;
-      u.pitch = teacher === "amine" ? 0.95 : 1.05;
-      u.onstart = () => this.avatar()?.speakStart(text, u.rate);
+      // Voix de genre inconnu (ou voix système par défaut) : on l'oriente vers celui du professeur.
+      const known = v ? voiceGender(v.name) === wanted(teacher) : false;
+      u.pitch = teacher === "amine" ? (known ? 0.95 : 0.8) : (known ? 1.05 : 1.3);
+      u.onstart = () => { started = true; this.avatar()?.speakStart(text, u.rate); };
       u.onboundary = (e) => this.avatar()?.boundary(e.charIndex);
-      u.onend = u.onerror = () => { this.avatar()?.speakEnd(); resolve(); };
+      u.onend = u.onerror = done;
+      // iOS : la phrase silencieuse de déblocage peut rester « en cours » et bloquer toute la file.
+      if (synth.speaking || synth.pending) synth.cancel();
       synth.resume(); // Chrome Android peut rester en pause après une mise en veille
       synth.speak(u);
+      // Téléphone qui refuse de parler sans prévenir : on n'attend pas, la séance continue (sous-titres).
+      setTimeout(() => { if (!started && !finished) { synth.cancel(); setTimeout(done, Math.max(0, Math.min(2600, 700 + text.length * 25) - 1500)); } }, 1500);
       // Sécurité : certains navigateurs n'émettent jamais « end ».
-      setTimeout(() => resolve(), Math.max(2500, text.length * 120));
+      setTimeout(done, 3000 + text.length * 90);
     });
   }
 }

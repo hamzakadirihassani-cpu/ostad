@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lockedVoice, pickBrowserVoice } from "@/lib/voice/teacherVoice";
+import { lockedVoice, pickBrowserVoice, voiceGender } from "@/lib/voice/teacherVoice";
 
 const V = (name: string, lang: string) => ({ name, lang, voiceURI: name, default: false, localService: true }) as SpeechSynthesisVoice;
 const voices = [V("Thomas", "fr-FR"), V("Microsoft Denise Online (Natural)", "fr-FR"), V("Google français", "fr-FR"), V("Maged", "ar-SA")];
@@ -17,5 +17,27 @@ describe("voix verrouillée", () => {
   });
   it("si la voix mémorisée a disparu, en reprend une", () => {
     expect(lockedVoice(voices, "ar", "amine", "absente")?.name).toBe("Maged");
+  });
+});
+
+describe("genre de la voix", () => {
+  const fr = [V("Thomas", "fr-FR"), V("Microsoft Henri Online (Natural) - French", "fr-FR"), V("Amélie", "fr-CA"), V("Audrey", "fr-FR")];
+  it("Salma : toujours une voix de femme, même si une voix d'homme est « meilleure »", () => {
+    expect(pickBrowserVoice(fr, "fr", "salma")?.name).toBe("Audrey");
+  });
+  it("Amine : une voix d'homme", () => {
+    expect(["Thomas", "Microsoft Henri Online (Natural) - French"]).toContain(pickBrowserVoice(fr, "fr", "amine")?.name);
+  });
+  it("Salma n'a jamais Thomas, même s'il n'y a que lui", () => {
+    expect(pickBrowserVoice([V("Thomas", "fr-FR")], "fr", "salma")).toBeUndefined();
+  });
+  it("une voix d'homme mémorisée par erreur pour Salma est remplacée", () => {
+    expect(lockedVoice(fr, "fr", "salma", "Thomas")?.name).toBe("Audrey");
+  });
+  it("Android : voix sans nom de personne reconnues", () => {
+    expect(voiceGender("fr-fr-x-frc-local")).toBe("f");
+    expect(voiceGender("fr-fr-x-frd-network")).toBe("m");
+    expect(voiceGender("Microsoft Denise Online (Natural) - French (France)")).toBe("f");
+    expect(voiceGender("Google français")).toBe("f");
   });
 });
