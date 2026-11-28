@@ -67,6 +67,12 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Défauts trouvés et corrigés : 1er déploiement publiait `.next` au lieu de `.netlify/static` (scripts JS en 404) ; course dans le test E2E (« Retour à mon espace » recharge la page).
 - Constat : `/api/tts` renvoie 502 (quota de voix Gemini) → voix du navigateur utilisée.
 
+## Voix identique sur tout le cursus + téléphone (2026-11-28)
+- Cause du changement de voix : voix neuronale Gemini pour les premières phrases, puis quota gratuit épuisé → voix du navigateur. Désormais : voix neuronale seulement si `OSTAD_TTS_NEURAL=1` (quota payant) ; sinon une seule voix du navigateur, choisie une fois et mémorisée par professeur et par langue (`lockedVoice`).
+- Téléphone : la parole n'était jamais lancée quand la liste de voix est vide (fréquent sur mobile) et iOS exige une première parole pendant un appui. Corrigé (voix système utilisée, parole silencieuse de déblocage à chaque appui).
+- Unitaires : `tests/voice.test.ts` (4) → **68/68**. En ligne (`tests/e2e/voice.mjs`, moteur vocal simulé) : ordinateur 7 phrases / **1 voix** ; iPhone 13 sans liste de voix : 7 phrases / **1 voix (système)**, déblocage pendant l'appui ; 0 appel à la voix neuronale. E2E complet en ligne : **SUCCÈS**.
+- **Non vérifié** : écoute sur un vrai téléphone (le mode silencieux de l'iPhone coupe aussi la voix).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

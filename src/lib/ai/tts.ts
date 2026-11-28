@@ -12,8 +12,12 @@ export const TTS_MODEL = process.env.OSTAD_TTS_MODEL ?? "gemini-3.8-flash-tts";
 const TTS_FALLBACK = process.env.OSTAD_TTS_FALLBACK_MODEL ?? "gemini-3.8-flash-lite-tts";
 export const VOICES = { amine: process.env.OSTAD_VOICE_AMINE ?? "Puck", salma: process.env.OSTAD_VOICE_SALMA ?? "Kore" } as const;
 
+/**
+ * Voix neuronale : désactivée par défaut. Le quota gratuit s'épuise en quelques phrases ; la voix
+ * changerait alors en cours de séance. À activer (OSTAD_TTS_NEURAL=1) seulement avec un quota payant.
+ */
 export function ttsEnabled() {
-  return Boolean(process.env.GEMINI_API_KEY) && process.env.OSTAD_TTS_DISABLED !== "1" && process.env.OSTAD_AI_DISABLED !== "1";
+  return Boolean(process.env.GEMINI_API_KEY) && process.env.OSTAD_TTS_NEURAL === "1" && process.env.OSTAD_TTS_DISABLED !== "1" && process.env.OSTAD_AI_DISABLED !== "1";
 }
 
 // Sur un hébergement sans disque (Netlify), seul /tmp est inscriptible : cache par instance.

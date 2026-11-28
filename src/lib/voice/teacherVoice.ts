@@ -4,6 +4,8 @@
  * 1) Voix neuronale (serveur /api/tts, Gemini) : naturelle, mise en cache, préchargée, avec niveau
  *    sonore réel pour la bouche de l'avatar.
  * 2) Sinon : meilleure voix du navigateur (priorité aux voix « Natural / Neural / Online / Google »).
+ * Le moteur est choisi une fois et ne change jamais en cours de séance ; la voix du navigateur est
+ * verrouillée par professeur et par langue (mémorisée) : c'est la même voix sur tout le cursus.
  */
 import type { TalkingAvatarHandle } from "@/components/TalkingAvatar";
 
@@ -31,6 +33,27 @@ export function pickBrowserVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang
   return voices.map((v) => [v, score(v)] as const).filter(([, s]) => s >= 0).sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
+/** Voix verrouillée : celle déjà mémorisée si elle existe encore, sinon la meilleure. */
+export function lockedVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang, teacher: "amine" | "salma", storedURI: string | null) {
+  const kept = storedURI ? voices.find((v) => v.voiceURI === storedURI) : undefined;
+  return kept ?? pickBrowserVoice(voices, lang, teacher);
+}
+
+const storeKey = (lang: VoiceLang, teacher: string) => `ostad_voice_${teacher}_${lang}`;
+function readStore(k: string) { try { return localStorage.getItem(k); } catch { return null; } }
+function writeStore(k: string, v: string) { try { localStorage.setItem(k, v); } catch { /* stockage indisponible */ } }
+
+/** Les voix du navigateur se chargent en différé : sans attente, la 1re phrase prendrait la voix par défaut. */
+function loadVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
+  const now = synth.getVoices();
+  if (now.length) return Promise.resolve(now);
+  return new Promise((resolve) => {
+    const done = () => { synth.removeEventListener?.("voiceschanged", done); resolve(synth.getVoices()); };
+    synth.addEventListener?.("voiceschanged", done);
+    setTimeout(done, 1500);
+  });
+}
+
 export class TeacherVoice {
   neural: boolean | null = null;
   private cache = new Map<string, Promise<Blob | null>>();
@@ -40,6 +63,8 @@ export class TeacherVoice {
   private buf = new Uint8Array(1024);
   private stopped = false;
   private resolveCurrent: (() => void) | null = null;
+  private primed = false;
+  private locked = new Map<string, SpeechSynthesisVoice | null>();
 
   constructor(private childId: string, private avatar: () => TalkingAvatarHandle | null) {}
 
@@ -49,6 +74,18 @@ export class TeacherVoice {
   }
   /** À appeler lors d'un geste de l'utilisateur (autorisation audio du navigateur). */
   unlock() {
+    // Téléphones (iOS surtout) : la synthèse vocale n'est autorisée qu'après une première phrase
+    // prononcée pendant un geste de l'enfant. On en dit une silencieuse tout de suite.
+    try {
+      const synth = window.speechSynthesis;
+      if (synth && !this.primed) {
+        const u = new SpeechSynthesisUtterance(" ");
+        u.volume = 0;
+        synth.speak(u);
+        this.primed = true;
+      }
+      synth?.resume();
+    } catch { /* synthèse absente */ }
     if (!this.audio) this.audio = new Audio();
     try {
       if (!this.ctx) {
@@ -100,8 +137,8 @@ export class TeacherVoice {
     this.stopped = false;
     await this.init();
     if (this.neural && this.audio) {
-      const blob = await this.fetchAudio(text, teacher);
-      if (!blob) this.neural = false; // quota atteint ou service indisponible : voix du navigateur pour la suite
+      let blob = await this.fetchAudio(text, teacher);
+      if (!blob && !this.stopped) { this.cache.delete(`${teacher}|${text}`); blob = await this.fetchAudio(text, teacher); } // une nouvelle tentative, on garde la même voix
       if (this.stopped) return;
       if (blob) {
         const url = URL.createObjectURL(blob);
@@ -121,14 +158,26 @@ export class TeacherVoice {
     await this.speakBrowser(text, lang, teacher);
   }
 
-  private speakBrowser(text: string, lang: VoiceLang, teacher: "amine" | "salma") {
+  /** Toujours la même voix pour ce professeur et cette langue (choisie une fois, mémorisée). */
+  private async voiceFor(synth: SpeechSynthesis, lang: VoiceLang, teacher: "amine" | "salma") {
+    const k = storeKey(lang, teacher);
+    if (this.locked.has(k)) return this.locked.get(k) ?? null;
+    const v = lockedVoice(await loadVoices(synth), lang, teacher, readStore(k)) ?? null;
+    if (v) writeStore(k, v.voiceURI);
+    this.locked.set(k, v);
+    return v;
+  }
+
+  private async speakBrowser(text: string, lang: VoiceLang, teacher: "amine" | "salma") {
+    const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
+    const v = synth ? await this.voiceFor(synth, lang, teacher) : null;
+    if (this.stopped) return;
     return new Promise<void>((resolve) => {
-      const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
-      // Aucune voix installée : pas de son possible, on n'attend pas inutilement.
-      if (!synth || synth.getVoices().length === 0) return setTimeout(resolve, Math.min(2600, 700 + text.length * 25));
+      // Pas de synthèse vocale : pas de son possible, on n'attend pas inutilement.
+      // (Liste de voix vide ≠ muet : sur téléphone, la voix par défaut du système parle quand même.)
+      if (!synth) return setTimeout(resolve, Math.min(2600, 700 + text.length * 25));
       this.resolveCurrent = resolve;
       const u = new SpeechSynthesisUtterance(text);
-      const v = pickBrowserVoice(synth.getVoices(), lang, teacher);
       if (v) u.voice = v;
       u.lang = v?.lang ?? BCP[lang];
       u.rate = 0.98;
@@ -136,6 +185,7 @@ export class TeacherVoice {
       u.onstart = () => this.avatar()?.speakStart(text, u.rate);
       u.onboundary = (e) => this.avatar()?.boundary(e.charIndex);
       u.onend = u.onerror = () => { this.avatar()?.speakEnd(); resolve(); };
+      synth.resume(); // Chrome Android peut rester en pause après une mise en veille
       synth.speak(u);
       // Sécurité : certains navigateurs n'émettent jamais « end ».
       setTimeout(() => resolve(), Math.max(2500, text.length * 120));

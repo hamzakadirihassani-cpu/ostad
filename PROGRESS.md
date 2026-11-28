@@ -42,3 +42,4 @@
 - Refonte en ligne : https://oustadia-ma.netlify.app (nouveau compte Netlify ; l'ancien site oustadia.netlify.app reste sur l'ancienne version, crédits épuisés).
 - Déploiement : `netlify build --offline` puis `netlify deploy --prod --no-build --dir .netlify/static` (publier `.netlify/static`, pas `.next`).
 - Protection « membres de l'équipe » désactivée pour rendre le site public.
+- Voix : une seule voix sur tout le cursus (verrouillée et mémorisée) ; son réparé sur téléphone. Voix neuronale Gemini réservée à un quota payant (`OSTAD_TTS_NEURAL=1`).

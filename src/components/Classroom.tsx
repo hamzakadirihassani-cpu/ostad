@@ -217,8 +217,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
     setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0);
     void call({ type: "start" }, true);
   };
-  const answer = (v: string) => { interrupt(); setAwaiting(false); void call({ type: "message", text: v }); };
-  const action = (type: "hint" | "explain_again" | "end") => { interrupt(); void call({ type }); };
+  const answer = (v: string) => { voice.current?.unlock(); interrupt(); setAwaiting(false); void call({ type: "message", text: v }); };
+  const action = (type: "hint" | "explain_again" | "end") => { voice.current?.unlock(); interrupt(); void call({ type }); };
   const ask = () => {
     const q = question.trim(); if (!q) return;
     setQuestion(""); setAsking(false); interrupt();
@@ -408,7 +408,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
           <select aria-label="Langue" value={lang} onChange={(e) => { interrupt(); setLang(e.target.value as Lang); }} className="btn btn-small">
             <option value="fr">FR</option><option value="ar">العربية</option><option value="darija">الدارجة</option>
           </select>
-          <button className="btn btn-small" aria-pressed={voiceOn} aria-label="Voix" onClick={() => { interrupt(); setVoiceOn(!voiceOn); }}>{voiceOn ? "🔊" : "🔇"}</button>
+          <button className="btn btn-small" aria-pressed={voiceOn} aria-label="Voix" onClick={() => { voice.current?.unlock(); interrupt(); setVoiceOn(!voiceOn); }}>{voiceOn ? "🔊" : "🔇"}</button>
           <button className="btn btn-small" onClick={() => action("end")} disabled={busy}>{t.end}</button>
         </div>
       </div>
