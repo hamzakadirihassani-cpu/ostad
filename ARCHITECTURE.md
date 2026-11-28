@@ -58,3 +58,6 @@ Curriculum (code, versionné) : `Program { country, grades, subjects, skills[], 
 - Langue : cookie `ostad_lang` lu par `layout.tsx` (lang/dir), textes dans `src/lib/i18n.ts`, sélecteur `components/ui/LangSwitch.tsx`, en-tête `components/ui/SiteHeader.tsx`.
 - Pages : `/` accueil, `/connexion`, `/abonnements`, `/famille`, `/famille/[id]` (tableau de bord), `/classe/[id]` (espace enfant → choix du professeur → classe → bilan), `/admin` (+ `GET /api/admin/overview`, jeton `OSTAD_ADMIN_TOKEN`).
 - Professeurs : `Portrait3D.tsx` (personnages 3D animés, interface identique à `TalkingAvatar`) ; bascule « Visage animé » vers l'avatar illustré à synchronisation labiale.
+
+## Voix naturelle (Piper)
+`public/piper/worker.mjs` (Web Worker) : phonétiseur espeak-ng (WASM) + onnxruntime-web (WASM, 1 fil) + modèle `fr_FR-upmc-medium` (int8 pour Salma, complet pour Amine), cache `ostad-piper-v1`. Client : `src/lib/voice/piper.ts` (état, téléchargement, `speakFr` pour lire « × », « ÷ »…). `TeacherVoice.engineFor` fixe le moteur par séance et par langue : Gemini (si `OSTAD_TTS_NEURAL=1`) > Piper (français, prêt) > navigateur. CSP : `'wasm-unsafe-eval'`, `worker-src 'self'`. Fichiers lourds non versionnés : `scripts/fetch-voice.sh` (empreintes dans `scripts/voice-files.sha256`).

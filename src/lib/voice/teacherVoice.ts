@@ -8,6 +8,9 @@
  * verrouillée par professeur et par langue (mémorisée) : c'est la même voix sur tout le cursus.
  */
 import type { TalkingAvatarHandle } from "@/components/TalkingAvatar";
+import { piperState, piperSynth } from "./piper";
+
+type Engine = "gemini" | "piper" | "browser";
 
 export type VoiceLang = "fr" | "ar" | "darija";
 const BCP: Record<VoiceLang, string> = { fr: "fr-FR", ar: "ar-SA", darija: "ar-MA" };
@@ -74,6 +77,8 @@ export class TeacherVoice {
   private resolveCurrent: (() => void) | null = null;
   private primed = false;
   private locked = new Map<string, SpeechSynthesisVoice | null>();
+  /** Moteur de voix choisi pour la séance, par langue : il ne change jamais en cours de séance. */
+  private engines = new Map<VoiceLang, Engine>();
 
   constructor(private childId: string, private avatar: () => TalkingAvatarHandle | null) {}
 
@@ -112,15 +117,31 @@ export class TeacherVoice {
     } catch { /* WebAudio absent : lecture directe, bouche pilotée par le texte */ }
   }
 
-  private fetchAudio(text: string, teacher: string): Promise<Blob | null> {
-    const k = `${teacher}|${text}`;
+  /** Nouvelle séance : on oublie les moteurs choisis, ils seront fixés à la 1re phrase de chaque langue. */
+  beginSession() { this.engines.clear(); }
+  /** Voix neuronale Gemini (si activée, quota payant) > voix naturelle Piper (français, si téléchargée) > navigateur. */
+  engineFor(lang: VoiceLang, teacher: "amine" | "salma"): Engine {
+    const cur = this.engines.get(lang);
+    if (cur) return cur;
+    const e: Engine = this.neural ? "gemini" : lang === "fr" && piperState(teacher).status === "ready" ? "piper" : "browser";
+    this.engines.set(lang, e);
+    return e;
+  }
+
+  private fetchAudio(text: string, teacher: "amine" | "salma", engine: Engine): Promise<Blob | null> {
+    const k = `${engine}|${teacher}|${text}`;
     if (!this.cache.has(k)) {
-      this.cache.set(k, fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId: this.childId, text, teacher }) })
-        .then((r) => (r.ok ? r.blob() : null)).catch(() => null));
+      this.cache.set(k, engine === "piper"
+        ? piperSynth(text, teacher).catch(() => null)
+        : fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId: this.childId, text, teacher }) })
+          .then((r) => (r.ok ? r.blob() : null)).catch(() => null));
     }
     return this.cache.get(k)!;
   }
-  prefetch(text: string, teacher: string) { if (this.neural) void this.fetchAudio(speakable(text), teacher); }
+  prefetch(text: string, teacher: "amine" | "salma", lang: VoiceLang = "fr") {
+    const e = this.neural === null ? null : this.engineFor(lang, teacher);
+    if (e === "gemini" || e === "piper") void this.fetchAudio(speakable(text), teacher, e);
+  }
 
   /** Niveau sonore (0..1), ou -1 si inconnu (la bouche suit alors le texte seul). */
   private level = () => {
@@ -145,9 +166,11 @@ export class TeacherVoice {
     if (!text) return;
     this.stopped = false;
     await this.init();
-    if (this.neural && this.audio) {
-      let blob = await this.fetchAudio(text, teacher);
-      if (!blob && !this.stopped) { this.cache.delete(`${teacher}|${text}`); blob = await this.fetchAudio(text, teacher); } // une nouvelle tentative, on garde la même voix
+    const engine = this.engineFor(lang, teacher);
+    if (typeof document !== "undefined") document.body.dataset.voiceEngine = engine; // visible pour les tests
+    if (engine !== "browser" && this.audio) {
+      let blob = await this.fetchAudio(text, teacher, engine);
+      if (!blob && !this.stopped) { this.cache.delete(`${engine}|${teacher}|${text}`); blob = await this.fetchAudio(text, teacher, engine); } // une nouvelle tentative, on garde la même voix
       if (this.stopped) return;
       if (blob) {
         const url = URL.createObjectURL(blob);

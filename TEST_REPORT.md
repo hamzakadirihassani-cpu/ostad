@@ -95,6 +95,14 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Défaut trouvé et corrigé : pendant la correction guidée d'une division avec reste, le pavé « quotient / reste » bloquait la petite question (un seul nombre) → pavé simple pendant le guidage.
 - Unitaires **83/83**. En ligne sur iPhone (`tests/e2e/guided.mjs`, 5 leçons) : **SUCCÈS** ; E2E complet et leçons par niveau : **SUCCÈS**.
 
+## Voix naturelle Piper (2026-11-28)
+- Synthèse neuronale **open source dans le navigateur** (Piper, MIT ; modèle fr_FR-upmc-medium, CC BY-SA 4.0) : Salma = voix « jessica », Amine = voix « pierre ». Aucun service externe, aucun coût ; fichiers servis par le site, mis en cache une fois.
+- Salma : modèle quantifié int8 (22 Mo au lieu de 77). Fidélité mesurée (spectres, même texte) : corrélation **0,99** pour la voix de Salma ; pour Amine seulement 0,81–0,91 → Amine garde le modèle complet. Modèle « tom » écarté (licence AGPLv3).
+- Synthèse mesurée (Chromium, serveur) : ~0,6–1 s de calcul pour ~3 s de parole ; chargement du modèle 1,6–6 s.
+- Une seule voix par séance : moteur choisi au début (Piper si prêt, sinon voix du navigateur) et jamais changé en cours. Téléchargement automatique sur ordinateur / Wi-Fi ou si déjà en cache ; sur données mobiles, bouton « Activer la voix naturelle (52 Mo) ».
+- En ligne : `tests/e2e/natural-voice.mjs` **SUCCÈS** (voix prête, séance entière en Piper, aucune erreur CSP) ; iPhone émulé : bouton → voix prête ✓ ; E2E complet, correction guidée, voix navigateur iOS : **SUCCÈS**. Unitaires **84/84**.
+- **Non vérifié** : écoute humaine (extraits WAV envoyés à l'utilisateur) ; vitesse sur un vrai téléphone ; arabe/darija (pas de voix Piper féminine en arabe → voix du navigateur).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

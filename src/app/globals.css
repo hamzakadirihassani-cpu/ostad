@@ -368,3 +368,8 @@ table.skills td, table.skills th { padding: 9px 6px; border-bottom: 1px solid va
 body:not([data-ready]) main button:not([type="submit"]) { opacity: .55; pointer-events: none; transition: opacity .2s; }
 .board { scroll-margin-top: 96px; } .answer-zone { scroll-margin-bottom: 12px; }
 .guide-q { color: #8a4b00; background: #fff4df; border-radius: 12px; padding: 8px 12px; }
+
+.voice-status { margin: 10px 0 0; font-size: 14px; color: #44576a; display: grid; gap: 6px; }
+.voice-bar { display: block; height: 6px; border-radius: 99px; background: #e8edf2; overflow: hidden; max-width: 260px; }
+.voice-bar span { display: block; height: 100%; background: var(--teal, #087F78); transition: width .3s; }
+.btn-outline-dark { background: #fff; border: 1.5px solid #d7dee6; color: var(--navy, #142C40); justify-self: start; }

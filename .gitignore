@@ -46,3 +46,10 @@ tests/live/last-run.json
 .netlify
 .netlify
 shots/
+voix-exemples/
+# Voix naturelle : fichiers lourds, recréés par scripts/fetch-voice.sh
+public/piper/*.onnx
+public/piper/piper_phonemize.data
+public/piper/piper_phonemize.wasm
+public/piper/ort/
+public/piper/phonemize.mjs

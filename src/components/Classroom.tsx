@@ -13,6 +13,7 @@ import { TalkingAvatar, type TalkingAvatarHandle, type TeacherId } from "./Talki
 import { Portrait3D } from "./Portrait3D";
 import { Whiteboard } from "./Whiteboard";
 import { TeacherVoice } from "@/lib/voice/teacherVoice";
+import { onPiperChange, piperCached, piperState, preparePiper, PIPER_SIZE_MB, type PiperState } from "@/lib/voice/piper";
 
 type Lang = "fr" | "ar" | "darija";
 type Mode = "lesson" | "placement" | "homework";
@@ -118,10 +119,22 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   const [cheer, setCheer] = useState(0);
   const [hw, setHw] = useState({ a: "", op: "+", b: "" });
   const [hwItems, setHwItems] = useState<{ text: string; operation: string; a: number; b: number }[]>([]);
+  useEffect(() => {
+    if (lang !== "fr") return;
+    const refresh = () => setPiper(piperState(teacher));
+    const off = onPiperChange(refresh); refresh();
+    const conn = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection;
+    const freeNet = conn?.type === "wifi" || conn?.type === "ethernet" || (!conn?.type && window.matchMedia?.("(pointer: fine)").matches);
+    void piperCached(teacher).then((cached) => { if (cached || (freeNet && !conn?.saveData)) preparePiper(teacher); });
+    return off;
+  }, [teacher, lang]);
   const [view, setView] = useState<"home" | "choose" | "homework" | "levels" | "grade">(askGrade ? "grade" : initialMode === "homework" ? "homework" : "home");
   const [faceMode, setFaceMode] = useState<"photo" | "animated">("photo");
   const [bilan, setBilan] = useState<Bilan | null>(null);
   const [exCount, setExCount] = useState(0);
+  // Voix naturelle (Piper, français) : téléchargée une fois. Automatique si déjà en cache, en Wi-Fi ou sur
+  // ordinateur ; sinon l'enfant/parent choisit (pour ne pas consommer les données mobiles sans accord).
+  const [piper, setPiper] = useState<PiperState>({ status: "idle", progress: 0 });
   const lastExId = useRef<string | null>(null);
   const avatarRef = useRef<TalkingAvatarHandle>(null);
   const voice = useRef<TeacherVoice | null>(null);
@@ -160,7 +173,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
     const child = msgs.filter((m) => m.role === "child");
     if (child.length) setHistory((h) => [...h, ...child]);
     if (tutor.some((m) => m.kind === "praise")) setCheer((c) => c + 1);
-    tutor.forEach((m) => voice.current?.prefetch(m.text, teacher));
+    if (voiceOn && !(window as unknown as { __ostadFast?: boolean }).__ostadFast) tutor.forEach((m) => voice.current?.prefetch(m.text, teacher, lang));
     for (let i = 0; i < tutor.length; i++) {
       const m = tutor[i];
       if (gen.current !== my) {
@@ -224,6 +237,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
 
   const start = (skillId?: string) => {
     voice.current?.unlock();
+    voice.current?.beginSession();
     setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0); lastExId.current = null;
     void call(skillId ? { type: "start", skillId } : { type: "start" }, true);
   };
@@ -409,6 +423,13 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
               {!home.lastSkill && <p className="muted idk-note" style={{ marginTop: 8, fontSize: 14 }}>{L("Tu peux dire « je ne sais pas ».", "يمكنك أن تقول « لا أعرف ».", "تقدر تقول « ما عرفتش ».")}</p>}
               {busy && <p className="muted" role="status" style={{ marginTop: 10 }}>{L("Ton professeur arrive…", "أستاذك قادم…", "الأستاذ جاي…")}</p>}
               {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{error}</div>}
+              {lang === "fr" && piper.status !== "unsupported" && (
+                <p className="voice-status" data-testid="voice-status" data-state={piper.status}>
+                  {piper.status === "ready" ? <>🎙️ {L(`Voix naturelle de ${TEACHERS[teacher].label} prête ✓`, "")}</>
+                    : piper.status === "loading" ? <>🎙️ {L(`Préparation de la voix naturelle… ${Math.round(piper.progress * 100)} %`, "")}<span className="voice-bar"><span style={{ width: `${Math.round(piper.progress * 100)}%` }} /></span></>
+                    : <button type="button" className="btn btn-small btn-outline-dark" onClick={() => preparePiper(teacher)}>🎙️ {L(`Activer la voix naturelle (${PIPER_SIZE_MB[teacher]} Mo, une seule fois)`, "")}</button>}
+                </p>
+              )}
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/img/${teacher}.webp`} alt={TEACHERS[teacher].label} width={160} height={190} />
