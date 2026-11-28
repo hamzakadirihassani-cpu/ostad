@@ -20,6 +20,18 @@ export async function GET(req: Request) {
       steps.store = "ok";
       steps.meta = await within(store.getMetadata("db"), 6000, "getMetadata");
       steps.metaMs = Date.now() - t0;
+      const t1 = Date.now();
+      const gm = await within(store.getWithMetadata("db", { type: "arrayBuffer" }), 6000, "getWithMetadata");
+      steps.getWithMetadata = gm ? { bytes: gm.data.byteLength, etag: Boolean(gm.etag) } : null;
+      steps.getMs = Date.now() - t1;
+      const t2 = Date.now();
+      const { DatabaseSync } = await within(import("node:sqlite"), 6000, "import node:sqlite");
+      const os = await import("node:os");
+      const tdb = new DatabaseSync(`${os.tmpdir()}/health-${Date.now()}.sqlite`);
+      tdb.exec("PRAGMA journal_mode = DELETE; CREATE TABLE t (x INTEGER)");
+      steps.sqlite = tdb.prepare("SELECT 1 AS ok").get();
+      tdb.close();
+      steps.sqliteMs = Date.now() - t2;
     } catch (e) { steps.blobsError = String((e as Error).message).slice(0, 300); }
   }
   let db: { ok: boolean; engine: string; error?: string; ms?: number };
