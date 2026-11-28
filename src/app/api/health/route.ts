@@ -20,10 +20,6 @@ export async function GET(req: Request) {
       steps.store = "ok";
       steps.meta = await within(store.getMetadata("db"), 6000, "getMetadata");
       steps.metaMs = Date.now() - t0;
-      const t1 = Date.now();
-      const gm = await within(store.getWithMetadata("db", { type: "arrayBuffer" }), 6000, "getWithMetadata");
-      steps.getWithMetadata = gm ? { bytes: gm.data.byteLength, etag: Boolean(gm.etag) } : null;
-      steps.getMs = Date.now() - t1;
       const t2 = Date.now();
       const { DatabaseSync } = await within(import("node:sqlite"), 6000, "import node:sqlite");
       const os = await import("node:os");

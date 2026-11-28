@@ -13,7 +13,7 @@ import path from "node:path";
 
 export interface BlobStoreLike {
   getMetadata(key: string): Promise<{ etag?: string } | null>;
-  getWithMetadata(key: string, opts: { type: "arrayBuffer" }): Promise<{ data: ArrayBuffer; etag?: string } | null>;
+  get(key: string, opts: { type: "arrayBuffer" }): Promise<ArrayBuffer | null>;
   set(key: string, data: ArrayBuffer, opts: { onlyIfMatch: string } | { onlyIfNew: boolean }): Promise<{ modified: boolean; etag?: string }>;
 }
 
@@ -33,16 +33,17 @@ export async function blobDriver(store: BlobStoreLike, schema: string, file = pa
     db = new DatabaseSync(file) as unknown as Db;
     db.exec("PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = ON;" + schema);
   };
-  const reload = async () => {
-    const r = await store.getWithMetadata(KEY, { type: "arrayBuffer" });
+  // NB : getWithMetadata ne répond pas sur une clé absente → on lit d'abord les métadonnées.
+  const reload = async (meta: { etag?: string } | null) => {
+    const data = meta ? await store.get(KEY, { type: "arrayBuffer" }) : null;
     db?.close(); db = null;
-    if (r) fs.writeFileSync(file, Buffer.from(r.data)); else if (fs.existsSync(file)) fs.rmSync(file);
-    etag = r?.etag;
+    if (data) fs.writeFileSync(file, Buffer.from(data)); else if (fs.existsSync(file)) fs.rmSync(file);
+    etag = data ? meta?.etag : undefined;
     open();
   };
   const sync = async () => {
     const meta = await store.getMetadata(KEY);
-    if (!db || (meta?.etag ?? undefined) !== etag) await reload();
+    if (!db || (meta?.etag ?? undefined) !== etag) await reload(meta);
   };
   /** Exécution sérialisée dans cette instance (évite les entrelacements). */
   const serial = <T,>(fn: () => Promise<T>): Promise<T> => {
@@ -63,7 +64,7 @@ export async function blobDriver(store: BlobStoreLike, schema: string, file = pa
         const ab = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
         const res = await store.set(KEY, ab, etag ? { onlyIfMatch: etag } : { onlyIfNew: true });
         if (res.modified) { etag = res.etag; return; }
-        await reload(); // une autre instance a écrit entre-temps : on rejoue sur la version à jour
+        await reload(await store.getMetadata(KEY)); // une autre instance a écrit entre-temps : on rejoue sur la version à jour
         await new Promise((r) => setTimeout(r, 20 * (attempt + 1)));
       }
       throw new Error("Base occupée, réessayez");

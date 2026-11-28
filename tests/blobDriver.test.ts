@@ -10,7 +10,7 @@ function memoryStore(): BlobStoreLike & { writes: number } {
   return {
     writes: 0,
     async getMetadata() { return data ? { etag } : null; },
-    async getWithMetadata() { return data ? { data: data.slice(0), etag } : null; },
+    async get() { return data ? data.slice(0) : null; },
     async set(_k, d, o) {
       if ("onlyIfNew" in o && data) return { modified: false };
       if ("onlyIfMatch" in o && o.onlyIfMatch !== etag) return { modified: false };
