@@ -15,7 +15,7 @@ export default async function Home() {
           <h1 className="hero-title">Un vrai cours particulier, <span>avec un professeur qui te parle.</span></h1>
           <p className="hero-sub">Le professeur explique au tableau, te pose des questions et t&apos;écoute. Il repère ce qui bloque vraiment et t&apos;aide à trouver la réponse toi-même, en français, en arabe ou en darija.</p>
           <form method="post" action="/api/demo" className="hero-cta">
-            <select name="grade" defaultValue="3" className="btn" aria-label="Année">{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g === 1 ? "1re" : `${g}e`} année</option>)}</select>
+            <select name="grade" defaultValue="3" className="btn" aria-label="Année du primaire">{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g === 1 ? "1re" : `${g}e`} année primaire</option>)}</select>
             <button type="submit" className="btn btn-sun btn-xl">Essayer maintenant ▶</button>
           </form>
           <p className="muted" style={{ fontSize: 14 }}>Gratuit · sans inscription · sans publicité</p>

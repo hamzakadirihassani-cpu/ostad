@@ -25,7 +25,7 @@ export function Family() {
           <div key={c.id} className="card" style={{ display: "grid", gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
               <strong style={{ fontSize: 20 }}>{c.display_name}</strong>
-              <span className="tag">{c.grade === 1 ? "1re" : `${c.grade}e`} année</span>
+              <span className="tag">{c.grade === 1 ? "1re" : `${c.grade}e`} année primaire ({c.grade}AP)</span>
             </div>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
               <a className="btn btn-sun" href={`/classe/${c.id}`}>Lancer la séance ▶</a>
@@ -36,7 +36,7 @@ export function Family() {
       </div>
       <form className="card" onSubmit={add} style={{ display: "grid", gap: 12, gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", alignItems: "end" }}>
         <label className="field">Prénom ou surnom<input required maxLength={30} value={form.displayName} onChange={(e) => setForm({ ...form, displayName: e.target.value })} placeholder="ex. Yasmine" /></label>
-        <label className="field">Année<select value={form.grade} onChange={(e) => setForm({ ...form, grade: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g === 1 ? "1re" : `${g}e`} année primaire</option>)}</select></label>
+        <label className="field">Année<select value={form.grade} onChange={(e) => setForm({ ...form, grade: Number(e.target.value) })}>{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g === 1 ? "1re" : `${g}e`} année primaire ({g}AP)</option>)}</select></label>
         <label className="field">Langue préférée<select value={form.lang} onChange={(e) => setForm({ ...form, lang: e.target.value })}><option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option></select></label>
         <button className="btn btn-primary">Ajouter un enfant</button>
         {error && <div className="err">{error}</div>}
