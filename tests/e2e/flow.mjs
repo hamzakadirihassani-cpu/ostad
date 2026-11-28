@@ -84,7 +84,8 @@ while (n++ < 20) {
 if (!(await page.getByText(/parcours personnalisé est prêt/).count())) fail("évaluation initiale non terminée"); else log(`évaluation initiale terminée (${n - 1} réponses)`);
 
 // Cours particulier
-await page.getByRole("button", { name: /Retour à mon espace/ }).click();
+// « Retour » recharge la page (statistiques à jour) : attendre le rechargement avant de cliquer.
+await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: /Retour à mon espace/ }).click()]);
 await page.getByTestId("child-mastery").waitFor();
 await page.getByRole("button", { name: "Cours particulier", exact: true }).click();
 await waitTurn();

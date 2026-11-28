@@ -61,6 +61,12 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - 1re année : 4 nouvelles notions (compter, nombres jusqu'à 20, +/− jusqu'à 10 en images, réponses en grosses touches).
 - Non fait : animation des lèvres directement sur les personnages 3D (images fixes) — le portrait 3D est animé (respiration, tête, rythme de parole, halo, ondes) et un bouton « Visage animé » bascule vers l'avatar illustré avec vraie synchronisation labiale ; réinitialisation du mot de passe par e-mail (nécessite un service d'envoi) ; paiement (non activé, sans votre accord).
 
+## Production Netlify — https://oustadia-ma.netlify.app (2026-11-28)
+- `/api/health` : base OK (41 ms), IA et voix configurées ; API admin : 200 avec jeton.
+- **Parcours E2E complet contre le site en ligne : SUCCÈS.**
+- Défauts trouvés et corrigés : 1er déploiement publiait `.next` au lieu de `.netlify/static` (scripts JS en 404) ; course dans le test E2E (« Retour à mon espace » recharge la page).
+- Constat : `/api/tts` renvoie 502 (quota de voix Gemini) → voix du navigateur utilisée.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

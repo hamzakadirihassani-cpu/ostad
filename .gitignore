@@ -45,3 +45,4 @@ tests/live/last-run.json
 # Local Netlify folder
 .netlify
 .netlify
+shots/

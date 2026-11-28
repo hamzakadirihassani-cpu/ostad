@@ -37,3 +37,8 @@
 ## 2026-11-28 — Refonte maquettes
 - Toutes les pages refaites selon le PDF de maquettes ; textes FR/AR/Darija ; espace parents avec statistiques réelles ; administration ; abonnements (paiement non activé).
 - Restent hors périmètre sans accord/service : paiement, e-mail de réinitialisation, lèvres sur les personnages 3D.
+
+## 2026-11-28 — Nouveau site Netlify
+- Refonte en ligne : https://oustadia-ma.netlify.app (nouveau compte Netlify ; l'ancien site oustadia.netlify.app reste sur l'ancienne version, crédits épuisés).
+- Déploiement : `netlify build --offline` puis `netlify deploy --prod --no-build --dir .netlify/static` (publier `.netlify/static`, pas `.next`).
+- Protection « membres de l'équipe » désactivée pour rendre le site public.
