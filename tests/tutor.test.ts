@@ -188,6 +188,46 @@ describe("correction guidée au tableau (multiplication posée)", () => {
   });
 });
 
+describe("correction guidée : addition, soustraction, division", () => {
+  /** Joue la correction guidée jusqu'au bout (bonnes réponses) et renvoie les questions posées. */
+  const play = (gen: string, skill: string, a: number, b: number, finalAnswer: string) => {
+    const ex = exerciseFromData(skill, gen, a, b)!;
+    const s0: Session = { ...createSession({ id: "g", childId: "c", mode: "lesson", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 1 }), skillId: skill, exercise: ex };
+    let r = tutorStep(s0, {}, { type: "answer", text: "je ne sais pas" }, skills, t0);
+    const asks: string[] = [r.messages.at(-1)!.text];
+    while (r.session.guide) { r = tutorStep(r.session, r.model, { type: "answer", text: String(ex.guide![r.session.guide.step].answer) }, skills, t0); asks.push(r.messages.at(-1)!.text); }
+    expect(r.session.exercise!.id).toBe(ex.id);
+    const last = r.messages.at(-1)!;
+    r = tutorStep(r.session, r.model, { type: "answer", text: finalAnswer }, skills, t0);
+    expect(r.session.exercise!.id).not.toBe(ex.id);
+    return { asks, last, ex };
+  };
+  it("addition 47 + 38 : 7 + 8, retenue, 4 + 3 + 1", () => {
+    const { asks, last } = play("add_carry", "ma.math.add.carry", 47, 38, "85");
+    expect(asks.slice(0, 2)).toEqual(["Combien font 7 + 8 ?", "Combien font 4 + 3 + la retenue 1 ?"]);
+    expect(last.scene!.items[0]).toMatchObject({ result: [5, 8] });
+  });
+  it("soustraction 302 − 27 : on casse une centaine (0 → 9)", () => {
+    const { asks, last } = play("sub_borrow", "ma.math.sub.borrow", 302, 27, "275");
+    expect(asks[0]).toBe("2 − 7, c'est impossible : je casse une dizaine. Combien font 12 − 7 ?");
+    expect(asks[1]).toBe("Combien font 9 − 2 ?");
+    expect(asks[2]).toBe("Combien font 2 − 0 ?");
+    expect(last.scene!.items[0]).toMatchObject({ result: [5, 7, 2], carries: [12, 9, 2] });
+  });
+  it("division 42 ÷ 6 : table de 6, puis 6 × 7 = 42", () => {
+    const { asks } = play("div_exact", "ma.math.div.exact", 42, 6, "7");
+    expect(asks[0]).toMatch(/Combien font 6 × 5 \?/);
+    expect(asks[1]).toMatch(/ombien font 6 × 7 \?/);
+    expect(asks.at(-1)).toMatch(/42 ÷ 6/);
+  });
+  it("division 38 ÷ 5 : 5 × 7 = 35, reste 38 − 35 = 3", () => {
+    const { asks } = play("div_remainder", "ma.math.div.remainder", 38, 5, "7 reste 3");
+    expect(asks.some((x) => /5 × 7/.test(x))).toBe(true);
+    expect(asks.some((x) => /38 − 35/.test(x))).toBe(true);
+    expect(asks.at(-1)).toMatch(/quotient et le reste/);
+  });
+});
+
 describe("évaluation initiale", () => {
   it("se termine, produit le bilan et un modèle", () => {
     const s = createSession({ id: "p", childId: "c", mode: "placement", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 4 });

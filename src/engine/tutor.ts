@@ -187,7 +187,8 @@ function guideStart(ex: Exercise, L: Lang): TutorMessage[] {
 function guideNext(ex: Exercise, i: number, L: Lang): TutorMessage[] {
   if (i < ex.guide!.length) return [{ role: "tutor", text: gText(ex.guide![i].ask, L), scene: ex.guide![i].askScene, kind: "hint" }];
   const op = gText(ex.prompt, L).replace(/^[^:：]*[:：]\s*/, "");
-  return [{ role: "tutor", text: `${t(PHRASES.guideFinal, L)} ${op} ?`, scene: ex.guide!.at(-1)!.doneScene, kind: "exercise" }];
+  const text = ex.guideFinal ? `${t(PHRASES.guideOk, L)} ${gText(ex.guideFinal, L)}` : `${t(PHRASES.guideFinal, L)} ${op} ?`;
+  return [{ role: "tutor", text, scene: ex.guide!.at(-1)!.doneScene, kind: "exercise" }];
 }
 const canGuide = (s: Session) => !!s.exercise?.guide?.length && s.guideUsed !== s.exercise.id && !s.guide;
 const withGuide = (s: Session): Session => ({ ...s, guide: { step: 0, exerciseId: s.exercise!.id }, guideUsed: s.exercise!.id });

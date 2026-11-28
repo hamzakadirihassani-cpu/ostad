@@ -94,12 +94,12 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       await q.run("INSERT INTO alerts (child_id, category, excerpt, at) VALUES (?,?,?,?)", childId, safety.concern, safety.redacted.slice(0, 200), now.toISOString());
       alert = safety.concern;
       await saveSession(session);
-      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(SAFE_REPLIES.concern, L), kind: "info" }], phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed, alert };
+      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(SAFE_REPLIES.concern, L), kind: "info" }], phase: session.phase, exerciseKind: session.guide ? "integer" : session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed, alert };
     }
     const block = safety.pii.length ? SAFE_REPLIES.pii : safety.inappropriate ? SAFE_REPLIES.inappropriate : safety.injection ? SAFE_REPLIES.injection : null;
     if (block) {
       await saveSession(session);
-      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(block, L), kind: "info" }], phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
+      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(block, L), kind: "info" }], phase: session.phase, exerciseKind: session.guide ? "integer" : session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
     }
     const looksLikeAnswer = session.exercise && parseAnswer(text, session.exercise.answer.kind) !== null && !QUESTION_RE.test(text);
     if (!looksLikeAnswer && QUESTION_RE.test(text) && session.mode !== "placement") {
@@ -115,7 +115,7 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       const msgs: TutorMessage[] = [{ role: "child", text: safety.redacted }, { role: "tutor", text: res.text, kind: "explain" }];
       if (session.exercise) msgs.push({ role: "tutor", text: t(session.exercise.prompt, L === "darija" ? "ar" : L), scene: session.exercise.scene, kind: "exercise" });
       await saveSession(session);
-      return { sessionId: session.id, messages: msgs, phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
+      return { sessionId: session.id, messages: msgs, phase: session.phase, exerciseKind: session.guide ? "integer" : session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
     }
     action = { type: "answer", text: safety.redacted };
   } else action = input.action;
@@ -138,7 +138,8 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
   await saveSession(r.session, summary);
   const sk = r.session.skillId ? getSkill(r.session.skillId) : null;
   const progress = sk ? { skillId: sk.id, title: { fr: sk.title.fr, ar: sk.title.ar }, mastery: Math.round(100 * (r.model[sk.id]?.pKnown ?? 0)), done: r.session.attempts.filter((a) => a.correct).length } : undefined;
-  const ans = r.session.exercise?.answer;
+  // Correction guidée : la petite question attend un seul nombre (pavé simple), quel que soit l'exercice.
+  const ans = r.session.guide ? ({ kind: "integer", value: 0 } as const) : r.session.exercise?.answer;
   return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: ans?.kind ?? null, exerciseId: r.session.exercise?.id ?? null, aiUsed, progress, options: ans?.kind === "pick" ? ans.options : undefined };
 }
 

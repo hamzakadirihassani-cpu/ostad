@@ -110,6 +110,16 @@ function Item({ it, idx }: { it: SceneItem; idx: number }) {
       );
     }
     case "text": return <text x={20} y={60} fontSize="24">{it.text}</text>;
+    case "lines": return (
+      <g className="anim-in">
+        {it.lines.map((l, i) => (
+          <g key={i}>
+            {l.tone === "focus" && <rect x={24} y={36 + i * 44} width={372} height={38} rx={10} fill="#FFB238" opacity="0.3" data-focus="line" />}
+            <text x={40} y={63 + i * 44} fontSize="24" fontWeight="800" fill={l.tone === "ok" ? "#087F78" : l.tone === "no" ? "#94a3b8" : C.ink} data-line={i}>{l.text}</text>
+          </g>
+        ))}
+      </g>
+    );
     case "objects": {
       // Disposition par rangées de 5 (≤ 10) ou de 10 (dizaine visible) ; second groupe après « + ».
       const total = it.count + (it.plus ?? 0);

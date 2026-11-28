@@ -12,6 +12,8 @@ export type SceneItem =
   | { type: "share"; total: number; people: number }
   | { type: "fraction_bar"; num: number; den: number }
   | { type: "text"; text: string }
+  /** Lignes de calcul (division guidée) : `tone` colore la ligne (en cours / trop grand / juste). */
+  | { type: "lines"; lines: { text: string; tone?: "focus" | "no" | "ok" }[] }
   /** Objets dessinés à compter ; `crossed` = objets barrés (soustraction) ; `plus` = second groupe (addition). */
   | { type: "objects"; count: number; emoji: string; crossed?: number; plus?: number };
 

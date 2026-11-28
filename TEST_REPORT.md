@@ -90,6 +90,11 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - **Défaut trouvé** : un toucher avant le chargement du JavaScript était perdu sans rien afficher (cause possible des « rien ne se passe » sur téléphone lent). Corrigé : boutons grisés tant que la page n'est pas prête ; le choix de l'année marche même sans JavaScript.
 - Unitaires **79/79** (dont 96 × 4 guidé pas à pas). En ligne : E2E complet **SUCCÈS** ; `tests/e2e/guided.mjs` ordinateur + iPhone **SUCCÈS** ; leçons par niveau **SUCCÈS** ; voix iOS : 1 voix, 1re question en 1 s.
 
+## Correction guidée : addition, soustraction, division (2026-11-28)
+- Addition (retenue), soustraction (on casse une dizaine/centaine, y compris à travers un 0 : 302 − 27), division exacte et avec reste (table du diviseur, puis a − b × q). Chaque petite question porte un calcul recalculé autrement (comptage, addition répétée) dans `validateExercise` ; résultat écrit comparé au solveur indépendant.
+- Défaut trouvé et corrigé : pendant la correction guidée d'une division avec reste, le pavé « quotient / reste » bloquait la petite question (un seul nombre) → pavé simple pendant le guidage.
+- Unitaires **83/83**. En ligne sur iPhone (`tests/e2e/guided.mjs`, 5 leçons) : **SUCCÈS** ; E2E complet et leçons par niveau : **SUCCÈS**.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

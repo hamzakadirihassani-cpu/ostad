@@ -145,7 +145,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   // Pendant une démonstration guidée (question + tableau), c'est le tableau qui doit rester visible.
   useEffect(() => {
     if (!awaiting) return;
-    const guided = subtitle?.kind === "hint" && !!subtitle.scene;
+    const guided = !!subtitle?.scene && (subtitle.kind === "hint" || /Lis le (résultat|tableau)|اقرأ/.test(subtitle.text));
     document.querySelector(guided ? ".board" : ".answer-zone")?.scrollIntoView({ block: guided ? "start" : "nearest", behavior: "smooth" });
   }, [awaiting]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -518,7 +518,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
               {cheer > 0 && <div key={cheer} className="cheer" aria-hidden>✨ {t.bravo} ✨</div>}
             </div>
             {/* Démonstration guidée : la petite question en cours s'affiche sous le tableau. */}
-            {subtitle?.kind === "hint" && subtitle.scene
+            {subtitle?.scene && (subtitle.kind === "hint" || /Lis le (résultat|tableau)|اقرأ/.test(subtitle.text))
               ? <p className="board-question guide-q" dir="auto" data-testid="guide-question">👉 <MathText text={subtitle.text} /></p>
               : currentEx && <p className="board-question" dir="auto"><MathText text={currentEx.text} /></p>}
           </div>

@@ -46,3 +46,4 @@
 - Plage horaire par défaut 06:00–22:00 (bloquait le matin) ; réponse fausse : on reste sur la même question jusqu'à la bonne réponse.
 - « Leçons par niveau » (1AP→6AP) dans l'espace enfant. **Manque de contenu** : 5AP et 6AP vides, 2AP et 4AP très partiels → priorité du prochain jalon (programme officiel MEN à fournir).
 - Correction guidée au tableau (multiplication posée), année demandée dans l'essai, « Découvrir mon niveau en maths ». À étendre : guidage pour l'addition/soustraction posées et la division.
+- Correction guidée étendue à l'addition, la soustraction et la division.
