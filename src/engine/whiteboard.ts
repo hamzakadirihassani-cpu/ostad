@@ -7,7 +7,9 @@ export type SceneItem =
   | { type: "array"; rows: number; cols: number }
   | { type: "share"; total: number; people: number }
   | { type: "fraction_bar"; num: number; den: number }
-  | { type: "text"; text: string };
+  | { type: "text"; text: string }
+  /** Objets dessinés à compter ; `crossed` = objets barrés (soustraction) ; `plus` = second groupe (addition). */
+  | { type: "objects"; count: number; emoji: string; crossed?: number; plus?: number };
 
 export interface Scene {
   title: string;

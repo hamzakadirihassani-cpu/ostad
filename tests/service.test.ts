@@ -7,7 +7,7 @@ import { tutorTurn, childReport, exportFamily, deleteFamily, startHomework, load
 import { independentSolve, type Answer } from "@/engine/exercises";
 
 let parentId = "", childId = "c1", otherChild = "c2";
-const fmt = (a: Answer) => a.kind === "integer" ? String(a.value) : a.kind === "qr" ? `${a.quotient} reste ${a.remainder}` : a.kind === "fraction" ? `${a.num}/${a.den}` : a.value;
+const fmt = (a: Answer) => a.kind === "integer" ? String(a.value) : a.kind === "qr" ? `${a.quotient} reste ${a.remainder}` : a.kind === "fraction" ? `${a.num}/${a.den}` : String(a.value);
 
 beforeAll(async () => {
   const p = await createParent("parent@example.org", "motdepasse-solide");

@@ -65,10 +65,12 @@ export async function aiSpentToday(childId: string): Promise<number> {
   return Number((await q.get("SELECT COALESCE(SUM(cost_usd),0) AS c FROM ai_usage WHERE child_id = ? AND at >= ?", childId, since))?.c ?? 0);
 }
 
+const pickOptionsOf = (s: Session) => (s.exercise?.answer.kind === "pick" ? s.exercise.answer.options : undefined);
+
 const QUESTION_RE = /\?|؟|^(pourquoi|comment|c'est quoi|qu'est-ce|explique|علاش|كيفاش|شنو|لماذا|كيف|ما هو|why|how|what)/i;
 
 export interface TurnInput { childId: string; sessionId?: string; mode?: Mode; lang?: Lang; grade: number; action: Action | { type: "message"; text: string } }
-export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; aiUsed: boolean; alert?: string; progress?: { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number } }
+export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; aiUsed: boolean; alert?: string; progress?: { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }; options?: number[] }
 
 export async function tutorTurn(input: TurnInput, now = new Date()): Promise<TurnOutput> {
   const { childId } = input;
@@ -92,12 +94,12 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       await q.run("INSERT INTO alerts (child_id, category, excerpt, at) VALUES (?,?,?,?)", childId, safety.concern, safety.redacted.slice(0, 200), now.toISOString());
       alert = safety.concern;
       await saveSession(session);
-      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(SAFE_REPLIES.concern, L), kind: "info" }], phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, aiUsed, alert };
+      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(SAFE_REPLIES.concern, L), kind: "info" }], phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed, alert };
     }
     const block = safety.pii.length ? SAFE_REPLIES.pii : safety.inappropriate ? SAFE_REPLIES.inappropriate : safety.injection ? SAFE_REPLIES.injection : null;
     if (block) {
       await saveSession(session);
-      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(block, L), kind: "info" }], phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, aiUsed };
+      return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(block, L), kind: "info" }], phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
     }
     const looksLikeAnswer = session.exercise && parseAnswer(text, session.exercise.answer.kind) !== null && !QUESTION_RE.test(text);
     if (!looksLikeAnswer && QUESTION_RE.test(text) && session.mode !== "placement") {
@@ -113,7 +115,7 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       const msgs: TutorMessage[] = [{ role: "child", text: safety.redacted }, { role: "tutor", text: res.text, kind: "explain" }];
       if (session.exercise) msgs.push({ role: "tutor", text: t(session.exercise.prompt, L === "darija" ? "ar" : L), scene: session.exercise.scene, kind: "exercise" });
       await saveSession(session);
-      return { sessionId: session.id, messages: msgs, phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, aiUsed };
+      return { sessionId: session.id, messages: msgs, phase: session.phase, exerciseKind: session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
     }
     action = { type: "answer", text: safety.redacted };
   } else action = input.action;
@@ -136,7 +138,8 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
   await saveSession(r.session, summary);
   const sk = r.session.skillId ? getSkill(r.session.skillId) : null;
   const progress = sk ? { skillId: sk.id, title: { fr: sk.title.fr, ar: sk.title.ar }, mastery: Math.round(100 * (r.model[sk.id]?.pKnown ?? 0)), done: r.session.attempts.filter((a) => a.correct).length } : undefined;
-  return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: r.session.exercise?.answer.kind ?? null, aiUsed, progress };
+  const ans = r.session.exercise?.answer;
+  return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: ans?.kind ?? null, aiUsed, progress, options: ans?.kind === "pick" ? ans.options : undefined };
 }
 
 /** Aide aux devoirs : à partir d'opérations lues (photo) ou saisies, crée une séance guidée sur CET exercice. */

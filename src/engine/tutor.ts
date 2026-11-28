@@ -123,6 +123,7 @@ const nums = (txt: string) => new Set((txt.match(/\d+/g) ?? []).map(Number));
 /** Vrai si toutes les données de l'exercice figurent dans un même texte de référence (explication ou exemple). */
 export function reusesExplanationExample(ex: Exercise, skill: Skill): boolean {
   const vals = Object.values(ex.data);
+  if (vals.length < 2) return false; // un seul nombre (comptage) : l'exemple ne donne pas la réponse
   return [...Object.values(skill.explanation), ...Object.values(skill.realLifeExample)]
     .some((txt) => { const n = nums(txt ?? ""); return vals.length > 0 && vals.every((v) => n.has(v)); });
 }

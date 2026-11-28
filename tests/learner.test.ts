@@ -85,8 +85,8 @@ describe("évaluation initiale adaptative", () => {
   });
   it("le parcours suit l'ordre des prérequis et contient des révisions", () => {
     const { rep } = simulate((id) => id.includes("add") || id.includes("compare"));
-    const plan = buildStudyPlan(skills, rep.model, 3, 4, 3);
-    expect(plan).toHaveLength(4);
+    const plan = buildStudyPlan(skills, rep.model, 3, 10, 3);
+    expect(plan).toHaveLength(10);
     const flat = plan.flatMap((w) => w.sessions.filter((x) => x.focus !== "Révision de la semaine").flatMap((x) => x.skills));
     expect(flat.indexOf("ma.math.mul.meaning")).toBeLessThan(flat.indexOf("ma.math.mul.tables"));
     expect(plan[0].sessions.some((x) => x.focus === "Révision de la semaine")).toBe(true);

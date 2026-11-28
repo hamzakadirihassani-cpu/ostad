@@ -6,13 +6,14 @@ import { independentSolve, type Answer } from "@/engine/exercises";
 
 const skills = MA_PRIMARY.skills;
 const t0 = new Date("2026-11-27T10:00:00Z");
-const fmt = (a: Answer) => a.kind === "integer" ? String(a.value) : a.kind === "qr" ? `${a.quotient} reste ${a.remainder}` : a.kind === "fraction" ? `${a.num}/${a.den}` : a.value;
+const fmt = (a: Answer) => a.kind === "integer" ? String(a.value) : a.kind === "qr" ? `${a.quotient} reste ${a.remainder}` : a.kind === "fraction" ? `${a.num}/${a.den}` : String(a.value);
 const right = (s: Session) => fmt(independentSolve(s.exercise!.generator, s.exercise!.data)!);
 const wrong = (s: Session) => {
   const a = independentSolve(s.exercise!.generator, s.exercise!.data)!;
   if (a.kind === "integer") return String(a.value + 1);
   if (a.kind === "qr") return `${a.quotient + 1} reste 0`;
   if (a.kind === "fraction") return `${a.den}/${a.num}`;
+  if (a.kind === "pick") return String(a.value + 1);
   return a.value === "<" ? ">" : "<";
 };
 const all = (except: string[] = []): Model => Object.fromEntries(skills.filter((s) => !except.includes(s.id)).map((s) => [s.id, { ...emptyState(s.id), pKnown: 0.95, attempts: 4, source: "placement" as const, nextReview: "2099-01-01T00:00:00Z" }]));

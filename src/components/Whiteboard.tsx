@@ -98,6 +98,34 @@ function Item({ it, idx }: { it: SceneItem; idx: number }) {
       );
     }
     case "text": return <text x={20} y={60} fontSize="24">{it.text}</text>;
+    case "objects": {
+      // Disposition par rangées de 5 (≤ 10) ou de 10 (dizaine visible) ; second groupe après « + ».
+      const total = it.count + (it.plus ?? 0);
+      const perRow = total > 10 ? 10 : 5;
+      const size = total > 10 ? 34 : 44;
+      const cells: { x: number; y: number; crossed: boolean; second: boolean }[] = [];
+      const place = (n: number, x0: number, second: boolean, offset: number) => {
+        for (let i = 0; i < n; i++) cells.push({ x: x0 + (i % perRow) * (size + 4), y: 40 + Math.floor(i / perRow) * (size + 10), crossed: !second && it.crossed !== undefined && i >= n - it.crossed, second: second || offset < 0 });
+      };
+      const w = (n: number) => Math.min(n, perRow) * (size + 4);
+      if (it.plus) {
+        const x0 = Math.max(10, (420 - (w(it.count) + 40 + w(it.plus))) / 2);
+        place(it.count, x0, false, 0);
+        place(it.plus, x0 + w(it.count) + 40, true, 0);
+      } else place(it.count, Math.max(10, (420 - w(total)) / 2), false, 0);
+      return (
+        <g>
+          {it.plus ? <text x={Math.max(10, (420 - (w(it.count) + 40 + w(it.plus))) / 2) + w(it.count) + 12} y={40 + size * 0.75} fontSize="30" fontWeight="800" fill={C.accent}>+</text> : null}
+          {cells.map((c, i) => (
+            <g key={i} className="anim-in" style={{ animationDelay: `${i * 0.06}s` }} data-obj={c.crossed ? undefined : "1"} data-crossed={c.crossed ? "1" : undefined}>
+              <rect x={c.x - 2} y={c.y - 2} width={size} height={size} rx={10} fill={c.second ? "#fdf0d9" : "#eef6f4"} />
+              <text x={c.x + size / 2 - 2} y={c.y + size * 0.72} fontSize={size * 0.68} textAnchor="middle" opacity={c.crossed ? 0.35 : 1}>{it.emoji}</text>
+              {c.crossed && <path d={`M${c.x + 2} ${c.y + 2} L${c.x + size - 6} ${c.y + size - 6} M${c.x + size - 6} ${c.y + 2} L${c.x + 2} ${c.y + size - 6}`} stroke="#dc2626" strokeWidth="4" strokeLinecap="round" />}
+            </g>
+          ))}
+        </g>
+      );
+    }
   }
 }
 

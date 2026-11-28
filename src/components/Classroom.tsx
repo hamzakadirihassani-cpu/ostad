@@ -15,7 +15,7 @@ import { TeacherVoice } from "@/lib/voice/teacherVoice";
 
 type Lang = "fr" | "ar" | "darija";
 type Mode = "lesson" | "placement" | "homework";
-type Kind = "integer" | "qr" | "fraction" | "choice" | null;
+type Kind = "integer" | "qr" | "fraction" | "choice" | "pick" | null;
 interface Progress { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }
 
 const TEACHERS: Record<TeacherId, { label: string }> = { salma: { label: "Prof. Salma" }, amine: { label: "Prof. Amine" } };
@@ -37,12 +37,19 @@ export function MathText({ text }: { text: string }) {
 }
 
 /* ---------- Zone de réponse adaptée à la question ---------- */
-function AnswerPad({ kind, disabled, onSubmit, t }: { kind: Kind; disabled: boolean; onSubmit: (v: string) => void; t: T }) {
+function AnswerPad({ kind, disabled, onSubmit, t, options }: { kind: Kind; disabled: boolean; onSubmit: (v: string) => void; t: T; options?: number[] }) {
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [field, setField] = useState<0 | 1>(0);
   useEffect(() => { setA(""); setB(""); setField(0); }, [kind, disabled]);
   if (!kind) return <div className="pad pad-wait" />;
+  if (kind === "pick" && options?.length) {
+    return (
+      <div className="pad pad-choice pad-pick" dir="ltr">
+        {options.map((n) => <button key={n} className="key key-big key-pick" disabled={disabled} onClick={() => onSubmit(String(n))} aria-label={String(n)}>{n}</button>)}
+      </div>
+    );
+  }
   if (kind === "choice") {
     return (
       <div className="pad pad-choice" dir="ltr">
@@ -93,6 +100,7 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
   const [steps, setSteps] = useState<string[]>([]);
   const [activeStep, setActiveStep] = useState(0);
   const [kind, setKind] = useState<Kind>(null);
+  const [options, setOptions] = useState<number[] | undefined>();
   const [awaiting, setAwaiting] = useState(false);
   const [talking, setTalking] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -165,6 +173,7 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
       setSessionId(data.sessionId);
       if (data.progress) setProgress(data.progress);
+      setOptions(data.options ?? undefined);
       setPhase(data.phase === "ended" ? "ended" : "running");
       setBusy(false);
       await play(data.messages, data.phase === "ended" ? null : data.exerciseKind);
@@ -321,7 +330,7 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
               </form>
             ) : (
               <div className="answer-row">
-                <AnswerPad kind={kind} disabled={busy || !awaiting} onSubmit={answer} t={t} />
+                <AnswerPad kind={kind} options={options} disabled={busy || !awaiting} onSubmit={answer} t={t} />
                 <button className={`mic ${listening ? "mic-on" : ""}`} onClick={toggleMic} aria-pressed={listening} aria-label={t.mic}>🎤<span>{t.mic}</span></button>
               </div>
             )}

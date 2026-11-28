@@ -118,3 +118,23 @@ describe("l'énoncé ne trahit jamais la réponse", () => {
     }
   });
 });
+
+describe("1re année : comptage et calcul en images", () => {
+  it("propositions valides, réponse vérifiée, erreurs typiques", () => {
+    for (let seed = 1; seed <= 500; seed++) for (const g of ["count_10", "count_20", "add_10", "sub_10"]) {
+      const ex = generateExercise("x", g, 2, seed);
+      const a = ex.answer as { kind: "pick"; value: number; options: number[] };
+      expect(a.options).toContain(a.value);
+      expect(new Set(a.options).size).toBe(3);
+      if (g === "add_10") expect(a.value).toBeLessThanOrEqual(10);
+      if (g === "sub_10") expect(a.value).toBeGreaterThanOrEqual(1);
+      if (g === "count_20") expect(a.value).toBeGreaterThanOrEqual(11);
+    }
+    const mk = (generator: string, data: Record<string, number>, value: number): Exercise => ({ id: "t", skillId: "s", generator, difficulty: 2, prompt: { fr: "" }, answer: { kind: "pick", value, options: [] }, data, hints: [], steps: [], scene: { title: "", items: [] } });
+    expect(diagnoseError(mk("add_10", { a: 3, b: 2 }, 5), { kind: "pick", value: 3, options: [] })?.code).toBe("counted_one_group");
+    expect(diagnoseError(mk("sub_10", { a: 7, b: 2 }, 5), { kind: "pick", value: 9, options: [] })?.code).toBe("added_instead_sub");
+    expect(diagnoseError(mk("sub_10", { a: 7, b: 2 }, 5), { kind: "pick", value: 7, options: [] })?.code).toBe("ignored_removal");
+    expect(diagnoseError(mk("count_10", { n: 6 }, 6), { kind: "pick", value: 7, options: [] })?.code).toBe("counting_slip");
+    expect(parseAnswer("٧", "pick")).toEqual({ kind: "pick", value: 7, options: [] });
+  });
+});

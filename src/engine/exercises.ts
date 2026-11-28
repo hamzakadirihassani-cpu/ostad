@@ -12,7 +12,9 @@ export type Answer =
   | { kind: "integer"; value: number }
   | { kind: "qr"; quotient: number; remainder: number }
   | { kind: "fraction"; num: number; den: number }
-  | { kind: "choice"; value: "<" | ">" | "=" };
+  | { kind: "choice"; value: "<" | ">" | "=" }
+  /** Petits : choisir le bon nombre parmi des propositions (grosses touches). */
+  | { kind: "pick"; value: number; options: number[] };
 
 export interface Exercise {
   id: string;
@@ -66,7 +68,92 @@ const columnScene = (a: number, b: number, op: "+" | "−" | "×", title: string
   items: [{ type: "column", a, b, op }],
 });
 
+const OBJECTS = [
+  { e: "🍎", fr: ["pomme", "pommes"], ar: "تفاحة" },
+  { e: "⭐", fr: ["étoile", "étoiles"], ar: "نجمة" },
+  { e: "🎈", fr: ["ballon", "ballons"], ar: "بالونا" },
+  { e: "🐟", fr: ["poisson", "poissons"], ar: "سمكة" },
+  { e: "🌸", fr: ["fleur", "fleurs"], ar: "وردة" },
+];
+/** 3 propositions distinctes, dont la bonne, dans [lo, hi], ordre mélangé (reproductible). */
+function pickOptions(r: R, value: number, lo: number, hi: number): number[] {
+  const set = new Set([value]);
+  const near = [value - 1, value + 1, value - 2, value + 2].filter((v) => v >= lo && v <= hi);
+  while (set.size < 3 && near.length) set.add(near.splice(Math.floor(r.next() * near.length), 1)[0]);
+  for (let v = lo; set.size < 3 && v <= hi; v++) set.add(v);
+  return [...set].sort(() => r.next() - 0.5).sort((a, b) => a - b);
+}
+const plural = (o: (typeof OBJECTS)[number], n: number) => (n > 1 ? o.fr[1] : o.fr[0]);
+/** « de pommes » / « d'étoiles » */
+const deFr = (w: string) => (/^[aeiouyéèêh]/i.test(w) ? `d'${w}` : `de ${w}`);
+
 const GENERATORS: Record<string, Gen> = {
+  count_10: (r, d) => {
+    const o = r.pick(OBJECTS);
+    const n = d === 1 ? r.int(1, 5) : r.int(1, 10);
+    return {
+      prompt: { fr: `Combien ${deFr(o.fr[1])} ?`, ar: `كم ${o.ar}؟` },
+      answer: { kind: "pick", value: n, options: pickOptions(r, n, 0, 10) },
+      data: { n },
+      hints: [
+        { fr: "Touche chaque objet avec ton doigt, un par un, et compte à voix haute.", ar: "المس كل شيء بإصبعك واحدا واحدا وعد بصوت عال." },
+        { fr: "Compte avec moi : 1, 2, 3… et arrête-toi au dernier objet.", ar: "عد معي: 1، 2، 3… وتوقف عند آخر شيء." },
+      ],
+      steps: [{ fr: `On compte : ${Array.from({ length: n }, (_, i) => i + 1).join(", ")}. Il y a ${n} ${plural(o, n)}.`, ar: `نعد: ${Array.from({ length: n }, (_, i) => i + 1).join("، ")}. يوجد ${n}.` }],
+      scene: { title: "Compter", items: [{ type: "objects", count: n, emoji: o.e }] },
+    };
+  },
+
+  count_20: (r) => {
+    const o = r.pick(OBJECTS);
+    const n = r.int(11, 20);
+    return {
+      prompt: { fr: `Combien ${deFr(o.fr[1])} ? (une rangée = 10)`, ar: `كم ${o.ar}؟ (الصف = 10)` },
+      answer: { kind: "pick", value: n, options: pickOptions(r, n, 10, 20) },
+      data: { n },
+      hints: [
+        { fr: "La première rangée est pleine : elle a 10 objets. Combien y en a-t-il dans la deuxième ?", ar: "الصف الأول ممتلئ: فيه 10. كم في الصف الثاني؟" },
+        { fr: `10 et encore ${n - 10}. Compte à partir de 10 : 11, 12…`, ar: `10 و${n - 10}. عد انطلاقا من 10: 11، 12…` },
+      ],
+      steps: [{ fr: `10 + ${n - 10} = ${n}`, ar: `10 + ${n - 10} = ${n}` }],
+      scene: { title: "Dizaine et unités", items: [{ type: "objects", count: n, emoji: o.e }] },
+    };
+  },
+
+  add_10: (r, d) => {
+    const o = r.pick(OBJECTS);
+    const a = r.int(1, d === 1 ? 4 : 6);
+    const b = r.int(1, 10 - a);
+    return {
+      prompt: { fr: `${a} ${plural(o, a)} et encore ${b}. Combien en tout ?`, ar: `${a} و${b}. كم المجموع؟` },
+      answer: { kind: "pick", value: a + b, options: pickOptions(r, a + b, 0, 10) },
+      data: { a, b },
+      hints: [
+        { fr: `Commence par ${a}, puis continue à compter les ${b} autres.`, ar: `ابدأ بـ ${a} ثم واصل العد ${b} أخرى.` },
+        { fr: `${a}… ${Array.from({ length: b }, (_, i) => a + i + 1).join(", ")}`, ar: `${a}… ${Array.from({ length: b }, (_, i) => a + i + 1).join("، ")}` },
+      ],
+      steps: [{ fr: `${a} + ${b} = ${a + b}`, ar: `${a} + ${b} = ${a + b}` }],
+      scene: { title: `${a} + ${b}`, items: [{ type: "objects", count: a, plus: b, emoji: o.e }] },
+    };
+  },
+
+  sub_10: (r, d) => {
+    const o = r.pick(OBJECTS);
+    const a = r.int(d === 1 ? 2 : 3, 10);
+    const b = r.int(1, a - 1);
+    return {
+      prompt: { fr: `Il y a ${a} ${plural(o, a)}. On en enlève ${b}. Combien en reste-t-il ?`, ar: `يوجد ${a}. نزيل ${b}. كم يبقى؟` },
+      answer: { kind: "pick", value: a - b, options: pickOptions(r, a - b, 0, 10) },
+      data: { a, b },
+      hints: [
+        { fr: "Ne compte que les objets qui ne sont pas barrés.", ar: "عد فقط الأشياء غير المشطوبة." },
+        { fr: `Sur ${a}, ${b} sont barrés. Compte ceux qui restent.`, ar: `من ${a}، ${b} مشطوبة. عد الباقية.` },
+      ],
+      steps: [{ fr: `${a} − ${b} = ${a - b}`, ar: `${a} − ${b} = ${a - b}` }],
+      scene: { title: `${a} − ${b}`, items: [{ type: "objects", count: a, crossed: b, emoji: o.e }] },
+    };
+  },
+
   compare: (r, d) => {
     const max = d === 1 ? 50 : 99;
     const a = r.int(10, max);
@@ -317,6 +404,13 @@ function subLike(a: number, b: number): Body {
 /** Recalcule la réponse attendue à partir des données brutes, sans réutiliser le code du générateur. */
 export function independentSolve(generator: string, d: Record<string, number>): Answer | null {
   switch (generator) {
+    case "count_10":
+    case "count_20": {
+      let c = 0; for (let i = 0; i < d.n; i++) c++; // compter un par un
+      return { kind: "pick", value: c, options: [] };
+    }
+    case "add_10": { let c = d.a; for (let i = 0; i < d.b; i++) c++; return { kind: "pick", value: c, options: [] }; }
+    case "sub_10": { let c = d.a; for (let i = 0; i < d.b; i++) c--; return { kind: "pick", value: c, options: [] }; }
     case "compare":
       return { kind: "choice", value: Math.sign(d.a - d.b) === -1 ? "<" : Math.sign(d.a - d.b) === 1 ? ">" : "=" };
     case "add_no_carry":
@@ -355,6 +449,7 @@ export function answersEqual(x: Answer, y: Answer): boolean {
   switch (x.kind) {
     case "integer": return x.value === (y as typeof x).value;
     case "choice": return x.value === (y as typeof x).value;
+    case "pick": return x.value === (y as typeof x).value;
     case "qr": return x.quotient === (y as typeof x).quotient && x.remainder === (y as typeof x).remainder;
     case "fraction": return x.num === (y as typeof x).num && x.den === (y as typeof x).den;
   }
@@ -368,6 +463,10 @@ export function validateExercise(ex: Exercise): { ok: boolean; reason?: string }
   if (nums.some((n) => !Number.isFinite(n) || n < 0 || !Number.isInteger(n))) return { ok: false, reason: "Données invalides" };
   if (ex.answer.kind === "integer" && (ex.answer.value < 0 || !Number.isInteger(ex.answer.value))) return { ok: false, reason: "Réponse hors primaire" };
   if (ex.answer.kind === "qr" && ex.answer.remainder >= ex.data.b) return { ok: false, reason: "Reste ≥ diviseur" };
+  if (ex.answer.kind === "pick") {
+    const o = ex.answer.options;
+    if (o.length !== 3 || new Set(o).size !== 3 || !o.includes(ex.answer.value) || o.some((v) => v < 0)) return { ok: false, reason: "Propositions invalides" };
+  }
   return { ok: true };
 }
 
@@ -411,6 +510,10 @@ export function normalizeInput(raw: string): string {
 
 export function parseAnswer(raw: string, expectedKind: Answer["kind"]): Answer | null {
   const s = normalizeInput(raw);
+  if (expectedKind === "pick") {
+    const n = s.match(/\d+/g)?.map(Number) ?? [];
+    return n.length === 1 ? { kind: "pick", value: n[0], options: [] } : null;
+  }
   if (expectedKind === "choice") {
     if (/^(<|inf|plus petit|أصغر|صغر)/.test(s)) return { kind: "choice", value: "<" };
     if (/^(>|sup|plus grand|أكبر|كبر)/.test(s)) return { kind: "choice", value: ">" };
@@ -473,6 +576,14 @@ export function diagnoseError(ex: Exercise, given: Answer): Misconception | null
         if (v === digits(ex.data.n)[ex.data.pos]) return { code: "reversed_positions", label: { fr: "Lit les positions de gauche à droite", ar: "يقرأ المراتب من اليسار" } };
         break;
     }
+  }
+  if (given.kind === "pick" && ex.answer.kind === "pick") {
+    const v = given.value, want = ex.answer.value;
+    if (ex.generator === "add_10" && (v === a || v === b)) return { code: "counted_one_group", label: { fr: "N'a compté qu'un seul groupe", ar: "عد مجموعة واحدة فقط" }, suspectSkill: "ma.math.num.count_10" };
+    if (ex.generator === "sub_10" && v === a + b) return { code: "added_instead_sub", label: { fr: "A ajouté au lieu d'enlever", ar: "أضاف بدل أن يزيل" } };
+    if (ex.generator === "sub_10" && v === b) return { code: "gave_removed", label: { fr: "A compté les objets enlevés", ar: "عد الأشياء المزالة" } };
+    if (ex.generator === "sub_10" && v === a) return { code: "ignored_removal", label: { fr: "N'a pas enlevé les objets barrés", ar: "لم يزل الأشياء المشطوبة" } };
+    if (Math.abs(v - want) === 1) return { code: "counting_slip", label: { fr: "Erreur de comptage d'un objet", ar: "خطأ بشيء واحد في العد" }, suspectSkill: ex.generator === "count_20" ? "ma.math.num.count_10" : undefined };
   }
   if (given.kind === "qr" && ex.answer.kind === "qr") {
     if (given.remainder >= b) return { code: "remainder_too_big", label: { fr: "Le reste est plus grand que le diviseur", ar: "الباقي أكبر من القاسم" }, suspectSkill: "ma.math.mul.tables" };

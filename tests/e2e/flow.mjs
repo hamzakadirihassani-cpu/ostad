@@ -48,6 +48,13 @@ const turn = page.getByTestId("turn");
 const waitTurn = () => page.waitForFunction(() => /À toi|دورك|نتا|Nouvelle/.test(document.body.innerText) && !!document.querySelector("[data-testid=turn]")?.textContent?.match(/À toi|دورك|نتا/) || !!document.querySelector("[data-testid=summary]"), null, { timeout: 30000 });
 const prompt = async () => (await page.locator(".history-log .bubble.exercise").last().textContent()) ?? "";
 async function answer(text) {
+  // Exercices en images (1re année) : on compte les objets non barrés du tableau.
+  if (await page.locator(".pad-pick").count()) {
+    const n = await page.locator(".board [data-obj]").count();
+    const opts = await page.locator(".pad-pick button").allTextContents();
+    const pick = text === "1/9" ? opts.find((o) => Number(o) !== n) : String(n);
+    return page.locator(".pad-pick button", { hasText: new RegExp(`^${pick}$`) }).click();
+  }
   if (await page.locator(".pad-choice").count() && !/je ne sais pas/.test(text) && !["<", ">", "="].includes(text)) text = ">";
   if (["<", ">", "="].includes(text)) return page.getByRole("button", { name: text, exact: true }).click();
   if (/je ne sais pas/.test(text)) return page.getByRole("button", { name: /Je ne sais pas/ }).click();
