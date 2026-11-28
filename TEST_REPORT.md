@@ -75,6 +75,10 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Unitaires **73/73**. En ligne, `tests/e2e/voice.mjs` (moteur vocal simulé) : ordinateur → 1 voix (Denise, femme) ; iPhone avec Thomas en 1er → 1 voix (Audrey, femme) ; iPhone file bloquée → OK ; téléphone sans liste → voix système aiguë ; téléphone muet → 1re question en 6,5 s (avant : ~20 s par phrase). E2E complet en ligne : **SUCCÈS**.
 - **Non vérifié** : écoute sur un vrai téléphone (le mode silencieux de l'iPhone coupe aussi la voix) ; genre des voix Android nommées par code (`fr-fr-x-frc`…) déduit, non vérifié.
 
+## Horaires, réponse fausse (2026-11-28)
+- **Cause réelle de « Faisons connaissance » bloqué** : plage horaire par défaut 08:00–20:00 (heure du Maroc, UTC+0 en ce moment d'après les données de fuseau 2026e) → refus avant 8 h, message affiché hors écran sur téléphone. Les tests E2E élargissaient toujours la plage et ne le voyaient pas. Corrigé : défaut 06:00–22:00 (migration unique des réglages jamais modifiés, choix des parents conservés — `tests/hours.test.ts`), message avec les horaires sous le bouton, défilement automatique ; l'E2E garde désormais les horaires par défaut en journée. Vérifié en ligne sur iPhone émulé (nouvel et ancien enfant) : séance démarrée.
+- **Réponse fausse = même question** (cours, évaluation, sondage des prérequis) jusqu'à la bonne réponse ; mesure sur la 1re réponse. Unitaires **77/77** (dont 4 nouveaux) ; E2E complet en ligne : **SUCCÈS** (« même question jusqu'à la bonne réponse », « après la correction, l'enfant doit écrire la bonne réponse »).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

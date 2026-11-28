@@ -25,7 +25,9 @@ function run(session: Session, model: Model, policy: (s: Session) => string, ste
   s = r.session; m = r.model; r.events.forEach((e) => events.push(e.type)); r.messages.forEach((x) => texts.push(x.text));
   for (let i = 0; i < steps && s.phase === "running"; i++) {
     now = new Date(now.getTime() + minuteStep * 60000);
-    r = tutorStep(s, m, { type: "answer", text: policy(s) }, skills, now);
+    // Une fois la solution affichée au tableau, l'enfant réécrit la bonne réponse (sinon on reste dessus).
+    const solutionShown = !!s.retry && !!s.exercise && s.hintIndex >= s.exercise.hints.length;
+    r = tutorStep(s, m, { type: "answer", text: solutionShown ? right(s) : policy(s) }, skills, now);
     s = r.session; m = r.model; r.events.forEach((e) => events.push(JSON.stringify(e))); r.messages.forEach((x) => texts.push(x.text));
   }
   return { s, m, events, texts };
@@ -50,7 +52,7 @@ describe("séance de cours", () => {
     for (const id of order) for (const p of skills.find((k) => k.id === id)!.prerequisites) if (idx(p) >= 0) expect(idx(p)).toBeLessThan(idx(id));
   });
 
-  it("échelle d'indices : 2 indices, puis correction détaillée et nouvel exercice (jamais la réponse d'emblée)", () => {
+  it("échelle d'indices : 2 indices, puis correction détaillée ; nouvel exercice seulement après la bonne réponse", () => {
     const s = createSession({ id: "1", childId: "c", mode: "lesson", lang: "fr", grade: 1, maxMinutes: 60, now: t0, seed: 5 });
     let r = tutorStep(s, {}, { type: "start" }, skills, t0);
     const firstEx = r.session.exercise!.id;
@@ -62,7 +64,25 @@ describe("séance de cours", () => {
     expect(r.session.exercise!.id).toBe(firstEx);
     r = tutorStep(r.session, r.model, { type: "answer", text: wrong(r.session) }, skills, t0);
     expect(r.messages.some((x) => x.steps && x.steps.length > 0)).toBe(true);
+    expect(r.session.exercise!.id).toBe(firstEx); // réponse fausse : on ne passe pas à la suite
+    expect(r.messages.at(-1)!.kind).toBe("exercise");
+    r = tutorStep(r.session, r.model, { type: "answer", text: wrong(r.session) }, skills, t0);
+    expect(r.session.exercise!.id).toBe(firstEx);
+    expect(r.messages.some((x) => /Regarde bien la solution/.test(x.text))).toBe(true);
+    r = tutorStep(r.session, r.model, { type: "answer", text: right(r.session) }, skills, t0);
     expect(r.session.exercise!.id).not.toBe(firstEx);
+    expect(r.session.retry).toBeNull();
+  });
+
+  it("une réponse fausse ne crédite jamais la maîtrise, même corrigée ensuite", () => {
+    const s = createSession({ id: "1", childId: "c", mode: "lesson", lang: "fr", grade: 1, maxMinutes: 60, now: t0, seed: 5 });
+    let r = tutorStep(s, {}, { type: "start" }, skills, t0);
+    const sk = r.session.exercise!.skillId;
+    r = tutorStep(r.session, r.model, { type: "answer", text: "je ne sais pas" }, skills, t0);
+    const pAfterFail = r.model[sk].pKnown;
+    r = tutorStep(r.session, r.model, { type: "answer", text: right(r.session) }, skills, t0);
+    expect(r.model[sk].pKnown).toBe(pAfterFail);
+    expect(r.session.attempts.filter((a) => a.skillId === sk)).toHaveLength(1);
   });
 
   it("scénario division : l'enfant ne connaît pas ses tables → le tuteur trouve la vraie lacune et l'enseigne", () => {
@@ -73,7 +93,7 @@ describe("séance de cours", () => {
     // Forcer le démarrage sur la division : on exclut fractions/multiplication posée en les marquant acquis
     model["ma.math.frac.unit"] = { ...emptyState("ma.math.frac.unit"), pKnown: 0.95, attempts: 4, source: "placement", nextReview: "2099-01-01T00:00:00Z" };
     model["ma.math.mul.by_1digit"] = { ...model["ma.math.frac.unit"], skillId: "ma.math.mul.by_1digit" };
-    const { events, s: end } = run(s, model, knowsTables, 12);
+    const { events, s: end } = run(s, model, knowsTables, 30);
     const diag = events.find((e) => e.includes("diagnosis_started"));
     expect(diag).toBeDefined();
     expect(diag).toContain("ma.math.mul.tables");
@@ -90,7 +110,7 @@ describe("séance de cours", () => {
     const s = createSession({ id: "1", childId: "c", mode: "lesson", lang: "fr", grade: 3, maxMinutes: 60, now: t0, seed: 13 });
     let failures = 0;
     const policy = (sess: Session) => (sess.skillId === "ma.math.div.exact" && failures++ < 6 ? wrong(sess) : right(sess));
-    const { events, texts } = run(s, model, policy, 14);
+    const { events, texts } = run(s, model, policy, 30);
     expect(events.some((e) => e.includes("diagnosis_started"))).toBe(true);
     expect(texts.some((t) => t.includes("Cette base est solide"))).toBe(true);
     expect(events.some((e) => e.includes("gap_found"))).toBe(false);
@@ -130,12 +150,45 @@ describe("séance de cours", () => {
 describe("évaluation initiale", () => {
   it("se termine, produit le bilan et un modèle", () => {
     const s = createSession({ id: "p", childId: "c", mode: "placement", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 4 });
-    const { s: end, events, m } = run(s, {}, (x) => (x.skillId?.includes("div") ? "je ne sais pas" : right(x)), 30);
+    const { s: end, events, m } = run(s, {}, (x) => (x.skillId?.includes("div") ? "je ne sais pas" : right(x)), 60);
     expect(end.phase).toBe("ended");
     const done = events.find((e) => e.includes("placement_done"))!;
     expect(done).toContain("gaps");
     expect(Object.keys(m).length).toBeGreaterThan(5);
-    expect(end.attempts.length).toBeLessThanOrEqual(14);
+    expect(end.attempts.length).toBeLessThanOrEqual(14); // la mesure ne compte que la 1re réponse
+  });
+
+  it("réponse fausse : indice puis même question jusqu'à la bonne réponse", () => {
+    const s = createSession({ id: "p", childId: "c", mode: "placement", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 4 });
+    let r = tutorStep(s, {}, { type: "start" }, skills, t0);
+    const q1 = r.session.exercise!.id;
+    r = tutorStep(r.session, r.model, { type: "answer", text: wrong(r.session) }, skills, t0);
+    expect(r.session.exercise!.id).toBe(q1);
+    expect(r.messages.some((x) => x.kind === "hint")).toBe(true);
+    expect(r.messages.some((x) => /Question suivante/.test(x.text))).toBe(false);
+    expect(r.session.attempts).toHaveLength(1);
+    expect(r.session.attempts[0].correct).toBe(false);
+    for (let i = 0; i < 4; i++) { r = tutorStep(r.session, r.model, { type: "answer", text: wrong(r.session) }, skills, t0); expect(r.session.exercise!.id).toBe(q1); }
+    expect(r.messages.some((x) => x.steps?.length)).toBe(true); // solution au tableau
+    r = tutorStep(r.session, r.model, { type: "hint" }, skills, t0);
+    expect(r.session.exercise!.id).toBe(q1);
+    r = tutorStep(r.session, r.model, { type: "answer", text: right(r.session) }, skills, t0);
+    expect(r.session.exercise!.id).not.toBe(q1);
+    expect(r.messages.some((x) => /Question suivante/.test(x.text))).toBe(true);
+    expect(r.session.attempts).toHaveLength(1); // la mesure garde la 1re réponse (fausse)
+  });
+
+  it("dernière question fausse : la séance ne se termine qu'après la bonne réponse", () => {
+    const s = createSession({ id: "p", childId: "c", mode: "placement", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 4 });
+    let r = tutorStep(s, {}, { type: "start" }, skills, t0);
+    let guard = 0;
+    while (r.session.phase === "running" && guard++ < 80) {
+      const before = r.session.exercise!.id;
+      r = tutorStep(r.session, r.model, { type: "answer", text: r.session.retry ? right(r.session) : wrong(r.session) }, skills, t0);
+      if (r.session.phase === "running" && r.session.retry) expect(r.session.exercise!.id).toBe(before);
+    }
+    expect(r.session.phase).toBe("ended");
+    expect(r.messages.some((x) => /parcours personnalisé/.test(x.text))).toBe(true);
   });
 });
 

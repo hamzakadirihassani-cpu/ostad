@@ -43,3 +43,4 @@
 - Déploiement : `netlify build --offline` puis `netlify deploy --prod --no-build --dir .netlify/static` (publier `.netlify/static`, pas `.next`).
 - Protection « membres de l'équipe » désactivée pour rendre le site public.
 - Voix : une seule voix sur tout le cursus (verrouillée et mémorisée) ; son réparé sur téléphone. Voix neuronale Gemini réservée à un quota payant (`OSTAD_TTS_NEURAL=1`).
+- Plage horaire par défaut 06:00–22:00 (bloquait le matin) ; réponse fausse : on reste sur la même question jusqu'à la bonne réponse.

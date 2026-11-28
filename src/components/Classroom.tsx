@@ -137,6 +137,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   }, []);
   useEffect(() => { (window as unknown as { __ostadAvatar?: unknown }).__ostadAvatar = avatarRef.current; });
 
+  // Sur téléphone, un message d'erreur hors de l'écran donne l'impression que rien ne se passe.
+  useEffect(() => { if (error) document.querySelector("[role=alert]")?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [error]);
   // Quand c'est au tour de l'enfant, la zone de réponse est amenée à l'écran.
   useEffect(() => { if (awaiting) document.querySelector(".answer-zone")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [awaiting]);
 
@@ -336,6 +338,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
               <h2>{L("Prêt à apprendre ?", "مستعد للتعلم؟", "واجد تتعلم؟")}</h2>
               <p className="muted">{home.lastSkill ? L(`Reprends ta dernière séance : ${home.lastSkill}`, `تابع حصتك الأخيرة: ${home.lastSkill}`, `كمل الحصة اللخرة: ${home.lastSkill}`) : L("Commence par faire connaissance avec ton professeur.", "ابدأ بالتعرف على أستاذك.", "بدا بالتعرف على الأستاذ ديالك.")}</p>
               <button className="btn btn-gold btn-xl" onClick={() => launch(home.lastSkill ? "lesson" : "placement")} disabled={busy}>{home.lastSkill ? L("Continuer mon cours", "تابع درسي", "كمل الدرس ديالي") : L("Faisons connaissance", "لنتعارف", "يالله نتعرفو")} ▶</button>
+              {busy && <p className="muted" role="status" style={{ marginTop: 10 }}>{L("Ton professeur arrive…", "أستاذك قادم…", "الأستاذ جاي…")}</p>}
+              {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{error}</div>}
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={`/img/${teacher}.webp`} alt={TEACHERS[teacher].label} width={160} height={190} />
@@ -358,7 +362,6 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
             </div>
           ))}
         </div>
-        {error && <div className="err" role="alert" style={{ marginTop: 12 }}>{error}</div>}
       </div>
     );
   }

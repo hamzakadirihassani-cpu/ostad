@@ -37,3 +37,6 @@ Encourager sans infantiliser, corriger sans humilier (« les erreurs servent à 
 
 ## À valider par de vrais enseignants (bloquant avant commercialisation)
 Formulations arabe/darija, progression et seuils, pertinence des indices, placement par année (voir CURRICULUM_SOURCES.md).
+
+## Réponse fausse : on reste sur la même question
+Une réponse fausse (ou « je ne sais pas ») ne fait jamais passer à l'exercice suivant, en cours comme en évaluation : indice(s), puis solution étape par étape au tableau, puis l'enfant écrit lui-même la bonne réponse. La mesure (évaluation initiale, BKT, sondage des prérequis) ne compte que la 1re réponse : la reprise ne donne aucun crédit de maîtrise.

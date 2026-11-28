@@ -36,8 +36,10 @@ log("inscription + consentement OK");
 await page.fill('input[placeholder="ex. Yasmine"]', "Yasmine");
 await page.getByRole("button", { name: "Ajouter un enfant" }).click();
 await page.getByText("Lancer la séance").first().waitFor();
-// Le test peut tourner la nuit : on élargit la plage horaire autorisée (réglage parent).
-await page.evaluate(async () => {
+// Réglages par défaut gardés en journée (sinon un blocage horaire passerait inaperçu) ;
+// la nuit seulement, on élargit la plage horaire autorisée (réglage parent).
+const hourMa = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", hour: "2-digit", hour12: false }).format(new Date()));
+if (hourMa < 6 || hourMa >= 22) await page.evaluate(async () => {
   const { children } = await (await fetch("/api/children")).json();
   await fetch(`/api/children/${children[0].id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allowedStart: "00:00", allowedEnd: "23:59", maxMinutes: 60 }) });
 });
@@ -72,16 +74,19 @@ async function answer(text) {
 
 // Évaluation initiale
 await page.getByRole("button", { name: "Évaluation", exact: true }).click();
-let n = 0;
-while (n++ < 20) {
+let n = 0, last = "", stayed = 0;
+while (n++ < 60) {
   await waitTurn();
   if (await page.getByTestId("summary").count()) break;
-  const pr = await prompt(); const an = solve(pr);
+  // Réponse fausse : la même question revient ; après la solution, l'enfant écrit la bonne réponse.
+  const pr = await prompt(); const again = pr === last; if (again) stayed++; last = pr;
+  const an = again && await page.locator(".history-log ol li").count() ? solve(pr, true) : solve(pr);
   if (process.env.DEBUG) console.log("  ", pr.slice(0, 60), "→", an);
   await answer(an);
   await page.waitForTimeout(150);
 }
 if (!(await page.getByText(/parcours personnalisé est prêt/).count())) fail("évaluation initiale non terminée"); else log(`évaluation initiale terminée (${n - 1} réponses)`);
+if (!stayed) fail("après « je ne sais pas », la question suivante est arrivée"); else log("réponse fausse → même question jusqu'à la bonne réponse");
 
 // Cours particulier
 // « Retour » recharge la page (statistiques à jour) : attendre le rechargement avant de cliquer.
@@ -100,6 +105,9 @@ await waitTurn(); await answer(wrong(await prompt()));
 await waitTurn();
 if (!(await page.locator(".history-log ol li").count())) fail("correction pas à pas absente du tableau"); else log("correction pas à pas au tableau");
 await page.screenshot({ path: `${OUT}/04-correction.png` });
+const lastLesson = await prompt();
+await answer(wrong(lastLesson)); await waitTurn();
+if ((await prompt()) !== lastLesson) fail("après la correction, nouvel exercice sans bonne réponse"); else log("après la correction, l'enfant doit écrire la bonne réponse");
 for (let i = 0; i < 4; i++) { await waitTurn(); if (await page.getByTestId("summary").count()) break; await answer(solve(await prompt(), true)); await page.waitForTimeout(150); }
 // question libre + donnée personnelle
 await page.getByRole("button", { name: /Poser une question/ }).click();

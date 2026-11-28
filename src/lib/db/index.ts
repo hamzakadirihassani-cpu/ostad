@@ -29,7 +29,7 @@ CREATE TABLE IF NOT EXISTS children (
 );
 CREATE TABLE IF NOT EXISTS child_settings (
   child_id TEXT PRIMARY KEY REFERENCES children(id) ON DELETE CASCADE,
-  max_minutes INTEGER NOT NULL DEFAULT 30, allowed_start TEXT NOT NULL DEFAULT '08:00', allowed_end TEXT NOT NULL DEFAULT '20:00',
+  max_minutes INTEGER NOT NULL DEFAULT 30, allowed_start TEXT NOT NULL DEFAULT '06:00', allowed_end TEXT NOT NULL DEFAULT '22:00',
   weekly_goal_minutes INTEGER NOT NULL DEFAULT 90, priority_subjects TEXT NOT NULL DEFAULT '["math"]', ai_enabled INTEGER NOT NULL DEFAULT 1
 );
 CREATE TABLE IF NOT EXISTS skill_states (
@@ -59,6 +59,16 @@ CREATE TABLE IF NOT EXISTS study_plans (
 CREATE INDEX IF NOT EXISTS idx_attempts_child ON attempts(child_id, at);
 CREATE INDEX IF NOT EXISTS idx_usage_child ON ai_usage(child_id, at);
 CREATE INDEX IF NOT EXISTS idx_sessions_child ON tutor_sessions(child_id, started_at);
+CREATE TABLE IF NOT EXISTS migrations (id TEXT PRIMARY KEY);
+-- Ancienne plage par défaut 08:00-20:00 trop étroite (enfant bloqué le matin) : 06:00-22:00,
+-- appliqué une seule fois et seulement aux réglages jamais modifiés par le parent.
+UPDATE child_settings SET allowed_start = '06:00', allowed_end = '22:00'
+  WHERE allowed_start = '08:00' AND allowed_end = '20:00' AND NOT EXISTS (SELECT 1 FROM migrations WHERE id = 'hours_0622');
+INSERT INTO migrations (id) VALUES ('hours_0622') ON CONFLICT DO NOTHING;
+-- Enfants créés juste après (la base existante gardait l'ancienne valeur par défaut de colonne).
+UPDATE child_settings SET allowed_start = '06:00', allowed_end = '22:00'
+  WHERE allowed_start = '08:00' AND allowed_end = '20:00' AND NOT EXISTS (SELECT 1 FROM migrations WHERE id = 'hours_0622b');
+INSERT INTO migrations (id) VALUES ('hours_0622b') ON CONFLICT DO NOTHING;
 `;
 };
 

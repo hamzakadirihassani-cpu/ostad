@@ -20,6 +20,6 @@ export async function POST(req: Request) {
   if (Number((await q.get("SELECT COUNT(*) AS n FROM children WHERE parent_id = ?", parentId))?.n) >= 6) return fail("6 enfants maximum par famille");
   const id = newId();
   await q.run("INSERT INTO children (id, parent_id, display_name, grade, lang, created_at) VALUES (?,?,?,?,?,?)", id, parentId, name, grade, lang, new Date().toISOString());
-  await q.run("INSERT INTO child_settings (child_id) VALUES (?)", id);
+  await q.run("INSERT INTO child_settings (child_id, allowed_start, allowed_end) VALUES (?, '06:00', '22:00')", id);
   return json({ id });
 }

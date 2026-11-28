@@ -50,6 +50,11 @@ export interface Session {
   practiced: string[];
   /** Compétences à reprendre après une remédiation. */
   returnStack: string[];
+  /**
+   * Réponse fausse : l'enfant reste sur le même exercice jusqu'à la bonne réponse (indices, puis
+   * solution au tableau). La suite déjà calculée (mesure faite sur la 1re réponse) attend ici.
+   */
+  retry?: { exercise: Exercise | null; skillId: string | null; hintIndex: number; phase: Session["phase"]; messages: TutorMessage[] } | null;
 }
 
 export interface StepResult {
@@ -96,6 +101,9 @@ const PHRASES = {
   done: { fr: "Tu as terminé tout ce qui est disponible pour ton niveau. Bravo !", ar: "أنهيت كل ما هو متاح لمستواك. أحسنت!", darija: "كملتي كلشي اللي كاين لمستواك. برافو!" },
   placementIntro: { fr: "Faisons connaissance ! Je vais te poser quelques questions pour savoir par où commencer. Ce n'est pas une note : réponds tranquillement, et si tu ne sais pas, écris « je ne sais pas ».", ar: "لنتعارف! سأطرح عليك بعض الأسئلة لأعرف من أين نبدأ. هذا ليس امتحانا: أجب بهدوء، وإذا لم تعرف اكتب « لا أعرف ».", darija: "يالله نتعرفو! غادي نسولك شي أسئلة باش نعرف منين نبداو. هادي ماشي نقطة: جاوب بالراحة، وإلا ما عرفتيش كتب « ما عرفتش »." },
   placementNext: { fr: "Merci ! Question suivante :", ar: "شكرا! السؤال التالي:", darija: "شكرا! السؤال اللي من بعد:" },
+  copyAnswer: { fr: "Maintenant, à toi : écris la bonne réponse.", ar: "الآن دورك: اكتب الجواب الصحيح.", darija: "دابا نتا: كتب الجواب الصحيح." },
+  lookBoard: { fr: "Pas encore. Regarde bien la solution au tableau et réessaie.", ar: "ليس بعد. انظر جيدا إلى الحل على السبورة وحاول مجددا.", darija: "مازال. شوف مزيان الحل فالسبورة وعاود جرب." },
+  retryOk: { fr: "Voilà, c'est juste ! On continue.", ar: "هكذا، صحيح! نكمل.", darija: "هاهو، صحيح! نكملو." },
   placementDone: { fr: "Merci, j'ai ce qu'il faut pour préparer ton parcours personnalisé !", ar: "شكرا، لدي ما يكفي لإعداد مسارك الشخصي!", darija: "شكرا، عندي داكشي اللي خاصني باش نوجد ليك المسار ديالك!" },
 } satisfies Record<string, Localized | Localized[]>;
 
@@ -152,7 +160,76 @@ export function createSession(p: { id: string; childId: string; mode: Mode; lang
   };
 }
 
+const sol = (ex: Exercise, L: Lang): TutorMessage => ({ role: "tutor", text: t(ex.prompt, L === "darija" ? "ar" : L), steps: ex.steps.map((x) => t(x, L === "darija" ? "ar" : L)), scene: ex.scene, kind: "correction" });
+const hintMsg = (ex: Exercise, i: number, L: Lang): TutorMessage => ({ role: "tutor", text: `💡 ${t(ex.hints[i], L === "darija" ? "ar" : L)}`, kind: "hint", scene: i === ex.hints.length - 1 ? ex.scene : undefined });
+const phrase = (k: keyof typeof PHRASES, L: Lang, kind: TutorMessage["kind"] = "info"): TutorMessage => ({ role: "tutor", text: t(PHRASES[k] as Localized, L), kind });
+
+/** Après une réponse fausse : indice si possible, sinon solution au tableau, puis l'enfant réécrit. */
+function keepOnExercise(ex: Exercise, hintIndex: number, dontKnow: boolean, shownSolution: boolean, L: Lang): { msgs: TutorMessage[]; hintIndex: number } {
+  if (!dontKnow && !shownSolution && hintIndex < ex.hints.length) return { msgs: [phrase("wrong", L), hintMsg(ex, hintIndex, L)], hintIndex: hintIndex + 1 };
+  return { msgs: [...(shownSolution ? [] : [phrase("showSolution", L, "correction"), sol(ex, L)]), phrase("copyAnswer", L), exerciseMessage(ex, L)], hintIndex: ex.hints.length };
+}
+
+/**
+ * Règle : une réponse fausse ne fait jamais passer à l'exercice suivant. Le moteur calcule la suite
+ * (et enregistre la 1re réponse pour la mesure), mais l'enfant reste sur le même exercice jusqu'à
+ * la bonne réponse ; la suite est alors jouée.
+ */
 export function tutorStep(session: Session, model: Model, action: Action, skills: Skill[], now: Date): StepResult {
+  const L = session.lang;
+  const ex = session.exercise;
+  // Exercice en cours de reprise
+  if (session.retry && ex && session.phase === "running") {
+    if (action.type === "answer") {
+      const s: Session = structuredClone(session);
+      const dontKnow = DONT_KNOW.test(action.text);
+      const given = dontKnow ? null : parseAnswer(action.text, ex.answer.kind);
+      const child: TutorMessage = { role: "child", text: action.text };
+      if (!given && !dontKnow) return { session: s, model, messages: [child, phrase("notUnderstood", L)], events: [] };
+      if (given && answersEqual(given, ex.answer)) {
+        const r = s.retry!;
+        s.exercise = r.exercise; s.skillId = r.skillId; s.hintIndex = r.hintIndex; s.phase = r.phase; s.retry = null;
+        return { session: s, model, messages: [child, phrase("retryOk", L, "praise"), ...r.messages], events: [] };
+      }
+      const solutionShown = s.hintIndex >= ex.hints.length;
+      const k = solutionShown ? { msgs: [phrase("lookBoard", L), sol(ex, L)], hintIndex: s.hintIndex } : keepOnExercise(ex, s.hintIndex, dontKnow, false, L);
+      s.hintIndex = k.hintIndex;
+      return { session: s, model, messages: [child, ...k.msgs], events: [] };
+    }
+    if (action.type === "hint" || (action.type === "explain_again" && session.mode === "placement")) {
+      const s: Session = structuredClone(session);
+      if (s.hintIndex < ex.hints.length) { const msg = hintMsg(ex, s.hintIndex, L); s.hintIndex++; return { session: s, model, messages: [msg], events: [] }; }
+      return { session: s, model, messages: [phrase("noMoreHints", L)], events: [] };
+    }
+    if (action.type !== "end" && action.type !== "explain_again") return stepCore(session, model, action, skills, now);
+    if (action.type === "end") {
+      const s: Session = structuredClone(session);
+      const r = s.retry!; s.retry = null; s.exercise = r.exercise; s.skillId = r.skillId; s.phase = r.phase;
+      if (r.phase === "ended") return { session: s, model, messages: r.messages, events: [] };
+      return stepCore(s, model, action, skills, now);
+    }
+  }
+  const r = stepCore(session, model, action, skills, now);
+  if (action.type !== "answer" || !ex) return r;
+  const dontKnow = DONT_KNOW.test(action.text);
+  const given = dontKnow ? null : parseAnswer(action.text, ex.answer.kind);
+  if (!given && !dontKnow) return r;
+  if (given && answersEqual(given, ex.answer)) return r;
+  const moved = r.session.phase === "ended" || r.session.exercise?.id !== ex.id;
+  if (!moved) return r; // le moteur garde déjà l'exercice (indice en cours)
+  // Couper : ce qui est déjà dit sur l'erreur reste, la suite attend la bonne réponse.
+  const lastCorr = r.messages.reduce((acc, m, i) => (m.kind === "correction" ? i : acc), -1);
+  const keep = r.messages.slice(0, Math.max(lastCorr + 1, r.messages[0]?.role === "child" ? 1 : 0));
+  const deferred = r.messages.slice(keep.length).filter((m) => !(m.role === "tutor" && m.kind === "info" && m.text === t(PHRASES.tryAnother, L)));
+  const solutionShown = keep.some((m) => m.kind === "correction" && m.steps?.length);
+  const k = keepOnExercise(ex, session.hintIndex, dontKnow, solutionShown, L);
+  const s = r.session;
+  s.retry = { exercise: s.exercise, skillId: s.skillId, hintIndex: s.hintIndex, phase: s.phase, messages: deferred };
+  s.exercise = ex; s.skillId = session.skillId ?? ex.skillId; s.hintIndex = k.hintIndex; s.phase = "running";
+  return { ...r, session: s, messages: [...keep, ...k.msgs] };
+}
+
+function stepCore(session: Session, model: Model, action: Action, skills: Skill[], now: Date): StepResult {
   const s: Session = structuredClone(session);
   const m: Model = structuredClone(model);
   const out: TutorMessage[] = [];
@@ -182,6 +259,11 @@ export function tutorStep(session: Session, model: Model, action: Action, skills
 
   /* ----- évaluation initiale ----- */
   if (s.mode === "placement") {
+    // Indice / autre explication pendant l'évaluation : aide sur la même question, jamais la suivante.
+    if ((action.type === "hint" || action.type === "explain_again") && s.exercise) {
+      if (s.hintIndex < s.exercise.hints.length) { out.push(hintMsg(s.exercise, s.hintIndex, L)); s.hintIndex++; } else say(PHRASES.noMoreHints);
+      return { session: s, model: m, messages: out, events };
+    }
     if (action.type === "start") {
       s.placement = startPlacement(s.grade);
       say(PHRASES.placementIntro);

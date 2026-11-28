@@ -46,8 +46,8 @@ export async function childSettings(childId: string) {
   const r = await q.get("SELECT * FROM child_settings WHERE child_id = ?", childId);
   return {
     maxMinutes: Number(r?.max_minutes ?? 30),
-    allowedStart: String(r?.allowed_start ?? "08:00"),
-    allowedEnd: String(r?.allowed_end ?? "20:00"),
+    allowedStart: String(r?.allowed_start ?? "06:00"),
+    allowedEnd: String(r?.allowed_end ?? "22:00"),
     weeklyGoalMinutes: Number(r?.weekly_goal_minutes ?? 90),
     aiEnabled: Number(r?.ai_enabled ?? 1) === 1,
   };
