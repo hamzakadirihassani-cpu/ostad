@@ -70,6 +70,7 @@ interface Driver {
   kind: "postgres" | "sqlite";
 }
 
+export const TABLES_SQLITE = () => TABLES(false);
 export const databaseUrl = () => process.env.DATABASE_URL ?? process.env.NETLIFY_DATABASE_URL ?? "";
 
 /** « ? » → « $1, $2… » (aucune requête du projet ne contient de « ? » dans une chaîne littérale). */
@@ -107,13 +108,24 @@ async function sqlite(): Promise<Driver> {
   };
 }
 
+async function netlifyBlobs(): Promise<Driver> {
+  const { getStore } = await import("@netlify/blobs");
+  const { blobDriver } = await import("./blobDriver");
+  const store = getStore({ name: "ostad-db", consistency: "strong" });
+  const d = await blobDriver(store as never, TABLES(false));
+  return { ...d, kind: "sqlite" };
+}
+
 let driver: Promise<Driver> | null = null;
 export function getDb(): Promise<Driver> {
   if (!driver) {
     const url = databaseUrl();
     const serverless = Boolean(process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || process.env.VERCEL);
-    if (!url && serverless) {
-      // Hébergement sans disque permanent : SQLite perdrait les données. On refuse clairement.
+    const onNetlify = Boolean(process.env.NETLIFY || process.env.NETLIFY_BLOBS_CONTEXT || process.env.NETLIFY_PURGE_API_TOKEN || (process.env.AWS_LAMBDA_FUNCTION_NAME && !process.env.VERCEL));
+    if (!url && onNetlify) {
+      // Netlify sans base configurée : SQLite persisté dans Netlify Blobs (aucune configuration).
+      driver = netlifyBlobs();
+    } else if (!url && serverless) {
       driver = Promise.reject(new Error("Base de données non configurée : définissez DATABASE_URL (PostgreSQL) dans les variables d'environnement."));
     } else driver = url ? postgres(url) : sqlite();
     driver.catch(() => { driver = null; });

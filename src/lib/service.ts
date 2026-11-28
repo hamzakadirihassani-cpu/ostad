@@ -23,7 +23,13 @@ export async function loadModel(childId: string): Promise<Model> {
   return m;
 }
 async function saveModel(childId: string, m: Model) {
-  for (const [id, st] of Object.entries(m)) await q.run("INSERT INTO skill_states (child_id, skill_id, state) VALUES (?,?,?) ON CONFLICT(child_id, skill_id) DO UPDATE SET state = excluded.state", childId, id, JSON.stringify(st));
+  const rows = Object.entries(m);
+  if (!rows.length) return;
+  // Une seule requête (moins d'allers-retours, une seule écriture pour le stockage Netlify).
+  await q.run(
+    `INSERT INTO skill_states (child_id, skill_id, state) VALUES ${rows.map(() => "(?,?,?)").join(",")} ON CONFLICT(child_id, skill_id) DO UPDATE SET state = excluded.state`,
+    ...rows.flatMap(([id, st]) => [childId, id, JSON.stringify(st)]),
+  );
 }
 async function loadSession(childId: string, id: string): Promise<Session | null> {
   const r = await q.get("SELECT state FROM tutor_sessions WHERE id = ? AND child_id = ?", id, childId);
