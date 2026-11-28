@@ -7,7 +7,7 @@ export async function POST(req: Request) {
   const f = await req.formData();
   const mode = f.get("mode") === "login" ? "login" : "signup";
   const email = String(f.get("email") ?? ""), password = String(f.get("password") ?? "");
-  const back = (error: string) => NextResponse.redirect(new URL(`/?mode=${mode}&error=${encodeURIComponent(error)}#parents`, req.url), 303);
+  const back = (error: string) => NextResponse.redirect(new URL(`/connexion?mode=${mode}&error=${encodeURIComponent(error)}`, req.url), 303);
   if (!rateLimit(`form:${mode}:${email}`, 8, 900_000)) return back("Trop de tentatives, réessayez dans 15 minutes");
   let id: string | null;
   if (mode === "signup") {

@@ -33,3 +33,7 @@
 
 ## 2026-11-28 — En ligne
 - Site public : https://oustadia.netlify.app — stockage Netlify Blobs (passer à PostgreSQL en ajoutant DATABASE_URL si le trafic augmente).
+
+## 2026-11-28 — Refonte maquettes
+- Toutes les pages refaites selon le PDF de maquettes ; textes FR/AR/Darija ; espace parents avec statistiques réelles ; administration ; abonnements (paiement non activé).
+- Restent hors périmètre sans accord/service : paiement, e-mail de réinitialisation, lèvres sur les personnages 3D.

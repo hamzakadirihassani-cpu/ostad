@@ -21,14 +21,15 @@ page.on("pageerror", (e) => errors.push(e.message));
 
 await page.goto(BASE);
 await page.screenshot({ path: `${OUT}/01-accueil.png`, fullPage: true });
+await page.goto(BASE + "/connexion");
 const email = `parent${Date.now()}@example.org`;
 await page.fill("input[type=email]", email);
 await page.fill("input[type=password]", "motdepasse-solide");
-await page.getByRole("button", { name: /essai gratuit/ }).click({ force: true });
+await page.getByRole("button", { name: /Créer mon compte/ }).click({ force: true });
 await page.waitForTimeout(400);
 if (/famille/.test(page.url())) fail("inscription acceptée sans consentement");
 for (const cb of await page.locator("input[type=checkbox]").all()) await cb.check();
-await page.getByRole("button", { name: /essai gratuit/ }).click({ force: true });
+await page.getByRole("button", { name: /Créer mon compte/ }).click({ force: true });
 await page.waitForURL(/famille/);
 log("inscription + consentement OK");
 
@@ -42,6 +43,9 @@ await page.evaluate(async () => {
 });
 await page.getByText("Lancer la séance").first().click();
 await page.waitForURL(/classe/);
+// Premier passage : choix du professeur
+await page.getByRole("radio", { name: "Prof. Salma" }).click();
+await page.getByTestId("child-mastery").waitFor();
 await page.screenshot({ path: `${OUT}/02-accueil-enfant.png` });
 
 const turn = page.getByTestId("turn");
@@ -67,8 +71,7 @@ async function answer(text) {
 }
 
 // Évaluation initiale
-await page.getByRole("button", { name: /Faisons connaissance/ }).click();
-await page.getByRole("button", { name: /Commencer la séance/ }).click();
+await page.getByRole("button", { name: "Évaluation", exact: true }).click();
 let n = 0;
 while (n++ < 20) {
   await waitTurn();
@@ -78,12 +81,12 @@ while (n++ < 20) {
   await answer(an);
   await page.waitForTimeout(150);
 }
-if (!(await page.getByText(/parcours personnalisé/).count())) fail("évaluation initiale non terminée"); else log(`évaluation initiale terminée (${n - 1} réponses)`);
+if (!(await page.getByText(/parcours personnalisé est prêt/).count())) fail("évaluation initiale non terminée"); else log(`évaluation initiale terminée (${n - 1} réponses)`);
 
 // Cours particulier
-await page.getByRole("button", { name: /Nouvelle séance/ }).click();
-await page.getByRole("button", { name: /Cours particulier/ }).click();
-await page.getByRole("button", { name: /Commencer la séance/ }).click();
+await page.getByRole("button", { name: /Retour à mon espace/ }).click();
+await page.getByTestId("child-mastery").waitFor();
+await page.getByRole("button", { name: "Cours particulier", exact: true }).click();
 await waitTurn();
 const hist = page.locator("details.history");
 if (!/intelligence artificielle/.test(await hist.textContent())) fail("le professeur ne se présente pas comme IA");
@@ -109,7 +112,7 @@ await waitTurn();
 if (await page.getByText("0612345678").count()) fail("numéro affiché en clair"); else log("donnée personnelle masquée");
 // arabe
 await page.locator(".lesson-tools select").selectOption("ar");
-if ((await page.locator(".lesson").getAttribute("dir")) !== "rtl") fail("pas de RTL"); else log("interface arabe RTL");
+if ((await page.evaluate(() => document.querySelector(".lesson")?.closest("[dir]")?.getAttribute("dir"))) !== "rtl") fail("pas de RTL"); else log("interface arabe RTL");
 await page.getByRole("button", { name: /اشرح بطريقة أخرى/ }).click();
 await waitTurn();
 const order = await page.evaluate(() => {
@@ -126,7 +129,8 @@ await page.getByTestId("summary").waitFor();
 log("bilan affiché");
 
 await page.goto(page.url().replace(/classe/, "famille"));
-await page.getByText("Compétences — Mathématiques").waitFor();
+await page.getByText("Suivi des compétences").waitFor();
+await page.getByTestId("kpis").waitFor();
 await page.getByText("Parcours personnalisé").waitFor();
 await page.screenshot({ path: `${OUT}/06-parents.png`, fullPage: true });
 log("tableau de bord parents OK");
@@ -136,7 +140,7 @@ await m.addInitScript(() => { window.__ostadFast = true; });
 const mp = await m.newPage();
 await mp.goto(page.url().replace(/famille/, "classe"));
 await mp.screenshot({ path: `${OUT}/07-mobile-accueil.png` });
-await mp.getByRole("button", { name: /Commencer la séance/ }).click();
+await mp.getByRole("button", { name: "Cours particulier", exact: true }).click();
 await mp.getByTestId("turn").filter({ hasText: /À toi/ }).waitFor({ timeout: 30000 });
 await mp.screenshot({ path: `${OUT}/08-mobile-cours.png` });
 if (await mp.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1 || window.innerWidth > screen.width + 1)) fail("débordement horizontal mobile"); else log("mobile sans débordement (largeur réelle 390 px)");

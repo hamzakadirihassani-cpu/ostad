@@ -10,8 +10,9 @@ const p = await ctx.newPage(); const errs = []; p.on("pageerror", (e) => errs.pu
 await p.goto(BASE);
 await p.getByRole("button", { name: /Essayer maintenant/ }).click({ force: true }); await p.waitForURL(/classe/);
 await p.getByRole("radio", { name: "Prof. Amine" }).click();
-ok((await p.getByRole("radio", { name: "Prof. Amine" }).getAttribute("aria-checked")) === "true", "choix du professeur");
-await p.getByRole("button", { name: /Commencer la séance/ }).click();
+await p.getByTestId("child-mastery").waitFor();
+ok((await p.locator(".ready-card img").getAttribute("src")).includes("amine"), "choix du professeur (Amine)");
+await p.getByRole("button", { name: "Cours particulier", exact: true }).click();
 const cv = p.locator(".teacher-frame [data-testid=talking-avatar]");
 await cv.waitFor();
 const frames = async () => Number(await cv.getAttribute("data-frames"));

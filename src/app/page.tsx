@@ -1,51 +1,77 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentParentId } from "@/lib/auth";
-import { AuthForm } from "@/components/AuthForm";
-import { Brand } from "@/components/Avatar";
-import { TalkingAvatar } from "@/components/TalkingAvatar";
+import { SiteHeader, currentLang } from "@/components/ui/SiteHeader";
+import { tr } from "@/lib/i18n";
+
+const ICONS = ["💬", "🎯", "🪜", "👨‍👩‍👧"];
 
 export default async function Home() {
   if (await currentParentId()) redirect("/famille");
+  const lang = await currentLang();
+  const t = tr(lang);
   return (
     <main className="wrap">
-      <nav className="topbar"><Brand /><a href="#parents" className="btn">Espace parents</a></nav>
+      <SiteHeader home />
       <section className="hero">
-        <div className="hero-text">
-          <span className="tag">Primaire · Maroc · Mathématiques</span>
-          <h1 className="hero-title">Un vrai cours particulier, <span>avec un professeur qui te parle.</span></h1>
-          <p className="hero-sub">Le professeur explique au tableau, te pose des questions et t&apos;écoute. Il repère ce qui bloque vraiment et t&apos;aide à trouver la réponse toi-même, en français, en arabe ou en darija.</p>
+        <div>
+          <span className="tag">★ {t.hero.tag}</span>
+          <h1 className="hero-title">{t.hero.t1} <em>{t.hero.t2}</em> {t.hero.t3}</h1>
+          <p className="hero-sub">{t.hero.sub}</p>
           <form method="post" action="/api/demo" className="hero-cta">
-            <select name="grade" defaultValue="3" className="btn" aria-label="Année du primaire">{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{g === 1 ? "1re" : `${g}e`} année primaire</option>)}</select>
-            <button type="submit" className="btn btn-sun btn-xl">Essayer maintenant ▶</button>
+            <select name="grade" defaultValue="3" aria-label="Année du primaire">{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{t.hero.grade(g)}</option>)}</select>
+            <button type="submit" className="btn btn-gold btn-xl">{t.hero.cta} ▶</button>
           </form>
-          <p className="muted" style={{ fontSize: 14 }}>Gratuit · sans inscription · sans publicité</p>
+          <div className="checks"><span>{t.hero.free}</span><span>{t.hero.noSignup}</span><span>{t.hero.noAds}</span></div>
         </div>
-        <div className="hero-teachers" aria-hidden>
-          <div className="hero-t1"><TalkingAvatar name="salma" label="Prof. Salma" size={230} state="listening" /></div>
-          <div className="hero-t2"><TalkingAvatar name="amine" label="Prof. Amine" size={200} state="idle" /></div>
-          <div className="hero-bubble">« 42 ÷ 6 ? Cherchons ensemble dans la table de 6… »</div>
+        <div className="hero-art">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/hero-teachers.webp" alt="Prof. Salma et Prof. Amine, professeurs IA d'Ostad" width={867} height={476} />
         </div>
       </section>
 
-      <section className="features">
-        {[
-          ["🗣️", "Il parle, tu réponds", "Une vraie conversation : le professeur pose la question, attend ta réponse, te relance."],
-          ["🔎", "Il trouve ce qui bloque", "Une division ratée ? Il vérifie les tables et le partage, puis revient sur la base qui manque."],
-          ["✅", "Toujours juste", "Chaque exercice est vérifié par calcul avant d'être montré. Jamais de réponse inventée."],
-          ["👨‍👩‍👧", "Les parents suivent tout", "Progrès, difficultés, temps passé, horaires autorisés, alertes."],
-        ].map(([i, h, p]) => (
-          <div key={h} className="feature"><span className="feature-icon">{i}</span><strong>{h}</strong><span className="muted">{p}</span></div>
+      <section className="features" aria-label="Points forts">
+        {t.features.map(([h, p], i) => (
+          <div key={h} className="feature"><span className="feature-icon" aria-hidden>{ICONS[i]}</span><div><strong>{h}</strong><span>{p}</span></div></div>
         ))}
       </section>
 
-      <section id="parents" className="parents">
-        <div>
-          <h2 style={{ marginTop: 0 }}>Espace parents</h2>
-          <p className="muted">Créez le compte de la famille pour garder la progression de chaque enfant, fixer les horaires et recevoir les comptes rendus.</p>
-          <p className="muted" style={{ fontSize: 13 }}>Les professeurs sont des intelligences artificielles. Ils ne remplacent ni l&apos;enseignant ni les parents. Contenus alignés sur le programme marocain, en cours de validation par des enseignants.</p>
+      <section id="comment" className="section">
+        <h2>{t.how.title}</h2>
+        <div className="steps-grid">
+          {t.how.steps.map(([h, p], i) => <div key={h} className="step-card"><div className="step-num">{i + 1}</div><h3>{h}</h3><p className="muted">{p}</p></div>)}
         </div>
-        <AuthForm />
       </section>
+
+      <section id="professeurs" className="section">
+        <h2>{t.teachersSec.title}</h2>
+        <div className="teacher-duo">
+          {(["salma", "amine"] as const).map((k) => (
+            <div key={k} className="card teacher-tile">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/img/${k}.webp`} alt={k === "salma" ? "Prof. Salma" : "Prof. Amine"} width={150} height={180} />
+              <div><h3>{k === "salma" ? "Prof. Salma" : "Prof. Amine"} <span className="tag tag-ai">IA</span></h3><p className="muted">{t.teachersSec[k]}</p></div>
+            </div>
+          ))}
+        </div>
+        <p className="foot-note">{t.teachersSec.note}</p>
+      </section>
+
+      <section id="parents" className="section parents-split">
+        <div className="card">
+          <h2>{t.parentsSec.title}</h2>
+          <ul>{t.parentsSec.points.map((p) => <li key={p}>{p}</li>)}</ul>
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+            <Link href="/connexion" className="btn btn-teal">{t.parentsSec.cta}</Link>
+            <Link href="/abonnements" className="btn">{t.nav.plans}</Link>
+          </div>
+        </div>
+        <div className="card">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/img/duo.webp" alt="" style={{ width: "100%", borderRadius: 16 }} width={854} height={473} />
+        </div>
+      </section>
+      <p className="foot-note">© Ostad IA · <Link href="/confidentialite">Confidentialité</Link> · <Link href="/abonnements">{t.nav.plans}</Link></p>
     </main>
   );
 }

@@ -1,8 +1,10 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { currentParentId, ownsChild } from "@/lib/auth";
-import { Brand } from "@/components/Avatar";
 import { Classroom } from "@/components/Classroom";
+import { SiteHeader } from "@/components/ui/SiteHeader";
+import { childReport } from "@/lib/service";
+import { LANG_COOKIE } from "@/lib/i18n";
 
 export default async function ClassePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mode?: string }> }) {
   const { id } = await params;
@@ -11,11 +13,20 @@ export default async function ClassePage({ params, searchParams }: { params: Pro
   if (!parentId) redirect("/");
   const child = await ownsChild(parentId, id);
   if (!child) redirect("/famille");
-  const lang = (["fr", "ar", "darija"].includes(String(child.lang)) ? child.lang : "fr") as "fr" | "ar" | "darija";
+  const cookieLang = (await cookies()).get(LANG_COOKIE)?.value;
+  const raw = cookieLang ?? String(child.lang);
+  const lang = (["fr", "ar", "darija"].includes(raw) ? raw : "fr") as "fr" | "ar" | "darija";
+  // Données réelles pour l'espace enfant : dernière notion travaillée et notions acquises.
+  const grade = Number(child.grade);
+  const rep = await childReport(id);
+  const own = rep.bySkill.filter((k) => k.grade <= grade);
+  const lastPracticed = (rep.sessions.find((s) => (s.summary as { practiced?: string[] } | null)?.practiced?.length)?.summary as { practiced?: string[] } | undefined)?.practiced?.at(-1);
+  const last = lastPracticed ? rep.bySkill.find((k) => k.id === lastPracticed) : undefined;
+  const home = { grade, lastSkill: last ? (lang === "fr" ? last.title.fr : last.title.ar ?? last.title.fr) : null, mastered: own.filter((k) => k.level === "mastered").length, total: own.length };
   return (
     <main className="wrap">
-      <nav className="topbar"><Brand /><Link className="btn btn-ghost" href="/famille">← Parents</Link></nav>
-      <Classroom childId={id} childName={String(child.display_name)} initialLang={lang} initialMode={mode === "placement" ? "placement" : mode === "homework" ? "homework" : "lesson"} />
+      <SiteHeader section={lang === "fr" ? "Espace enfant" : "فضاء الطفل"} back={{ href: `/famille/${id}`, label: lang === "fr" ? "Parents" : "الآباء" }} />
+      <Classroom childId={id} childName={String(child.display_name)} initialLang={lang} initialMode={mode === "placement" ? "placement" : mode === "homework" ? "homework" : "lesson"} home={home} />
     </main>
   );
 }

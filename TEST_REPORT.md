@@ -54,6 +54,13 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - `/api/health` en ligne : base OK (≈ 130 ms), IA et voix configurées.
 - **Parcours E2E complet exécuté contre le site en ligne : SUCCÈS** (inscription, évaluation initiale, cours, indices, correction, arabe, bilan, espace parents, mobile, essai sans compte).
 
+## Refonte d'après les maquettes (2026-11-28)
+- Pages : accueil, connexion, abonnements, espace enfant (choix du professeur, accueil, devoirs, bilan), salle de classe, espace parents (KPIs réels : maîtrise, temps, exercices, évolution vs semaine précédente ; compétences par domaine ; priorités ; suivi des compétences ; export), administration (jeton serveur : utilisateurs, programme, exercices, professeurs IA, abonnements, coûts et erreurs).
+- Charte : Plus Jakarta Sans / Tajawal auto-hébergées, couleurs #142C40 #087F78 #FAF6EF #FFB238, personnages 3D des maquettes ; FR / AR / Darija mémorisé (cookie), RTL complet vérifié (accueil, espace enfant, classe).
+- Tests : unitaires **64/64** ; E2E complet **SUCCÈS** ; avatar (portrait 3D animé) : 60 images/s, rythme de parole synchronisé, états parole/écoute, arabe ; API admin : 200 avec jeton, 403 sans ; mobile iPhone 13 sans dézoom, tableau + question + réponses visibles ensemble.
+- 1re année : 4 nouvelles notions (compter, nombres jusqu'à 20, +/− jusqu'à 10 en images, réponses en grosses touches).
+- Non fait : animation des lèvres directement sur les personnages 3D (images fixes) — le portrait 3D est animé (respiration, tête, rythme de parole, halo, ondes) et un bouton « Visage animé » bascule vers l'avatar illustré avec vraie synchronisation labiale ; réinitialisation du mot de passe par e-mail (nécessite un service d'envoi) ; paiement (non activé, sans votre accord).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

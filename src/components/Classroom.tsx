@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Scene } from "@/engine/whiteboard";
 import type { TutorMessage } from "@/engine/tutor";
 import { TalkingAvatar, type TalkingAvatarHandle, type TeacherId } from "./TalkingAvatar";
+import { Portrait3D } from "./Portrait3D";
 import { Whiteboard } from "./Whiteboard";
 import { TeacherVoice } from "@/lib/voice/teacherVoice";
 
@@ -88,7 +89,10 @@ function AnswerPad({ kind, disabled, onSubmit, t, options }: { kind: Kind; disab
   );
 }
 
-export function Classroom({ childId, childName, initialLang, initialMode }: { childId: string; childName: string; initialLang: Lang; initialMode: Mode }) {
+export interface ChildHome { grade: number; lastSkill: string | null; mastered: number; total: number }
+interface Bilan { total: number; correct: number; items: { id: string; title: string; level: string }[] }
+
+export function Classroom({ childId, childName, initialLang, initialMode, home }: { childId: string; childName: string; initialLang: Lang; initialMode: Mode; home: ChildHome }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [teacher, setTeacher] = useState<TeacherId>("salma");
@@ -113,6 +117,10 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
   const [cheer, setCheer] = useState(0);
   const [hw, setHw] = useState({ a: "", op: "+", b: "" });
   const [hwItems, setHwItems] = useState<{ text: string; operation: string; a: number; b: number }[]>([]);
+  const [view, setView] = useState<"home" | "choose" | "homework">(initialMode === "homework" ? "homework" : "home");
+  const [faceMode, setFaceMode] = useState<"photo" | "animated">("photo");
+  const [bilan, setBilan] = useState<Bilan | null>(null);
+  const [exCount, setExCount] = useState(0);
   const avatarRef = useRef<TalkingAvatarHandle>(null);
   const voice = useRef<TeacherVoice | null>(null);
   const gen = useRef(0);
@@ -121,8 +129,16 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
   const rtl = lang !== "fr";
 
   useEffect(() => { voice.current = new TeacherVoice(childId, () => avatarRef.current); void voice.current.init(); }, [childId]);
-  useEffect(() => { try { const v = localStorage.getItem("ostad.teacher"); if (v === "amine" || v === "salma") setTeacher(v); } catch {} }, []);
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem("ostad.teacher"); if (v === "amine" || v === "salma") setTeacher(v); else setView((cur) => (cur === "home" ? "choose" : cur));
+      const f = localStorage.getItem("ostad.face"); if (f === "animated") setFaceMode("animated");
+    } catch {}
+  }, []);
   useEffect(() => { (window as unknown as { __ostadAvatar?: unknown }).__ostadAvatar = avatarRef.current; });
+
+  // Quand c'est au tour de l'enfant, la zone de réponse est amenée à l'écran.
+  useEffect(() => { if (awaiting) document.querySelector(".answer-zone")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [awaiting]);
 
   /** Interrompt le professeur : la voix s'arrête, le reste s'affiche immédiatement. */
   const interrupt = useCallback(() => { gen.current++; voice.current?.stop(); setTalking(false); }, []);
@@ -165,25 +181,40 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
     setAwaiting(nextKind !== null);
   }, [voiceOn, lang, teacher]);
 
+  const modeRef = useRef<Mode>(initialMode);
+  useEffect(() => { modeRef.current = mode; }, [mode]);
   const call = useCallback(async (act: Record<string, unknown>, fresh = false) => {
     setBusy(true); setError(null);
     try {
-      const res = await fetch("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId, sessionId: fresh ? undefined : sessionId, mode: mode === "homework" ? "lesson" : mode, lang, action: act }) });
+      const res = await fetch("/api/tutor", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId, sessionId: fresh ? undefined : sessionId, mode: modeRef.current === "homework" ? "lesson" : modeRef.current, lang, action: act }) });
       const data = await res.json();
       if (!res.ok) { setError(data.error ?? "Erreur"); return; }
       setSessionId(data.sessionId);
       if (data.progress) setProgress(data.progress);
       setOptions(data.options ?? undefined);
       setPhase(data.phase === "ended" ? "ended" : "running");
+      if (data.messages.some((m: TutorMessage) => m.kind === "exercise")) setExCount((c) => c + 1);
+      if (data.phase === "ended") void loadBilan();
       setBusy(false);
       await play(data.messages, data.phase === "ended" ? null : data.exerciseKind);
     } catch { setError("Connexion perdue. Réessaie."); }
     finally { setBusy(false); }
-  }, [childId, sessionId, mode, lang, play]);
+  }, [childId, sessionId, lang, play]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Bilan réel de la séance (dernière séance enregistrée + niveau de chaque notion travaillée). */
+  async function loadBilan() {
+    try {
+      const r = await (await fetch(`/api/parent/report?childId=${childId}`)).json();
+      const sum = r.sessions?.[0]?.summary ?? {};
+      const practiced: string[] = sum.practiced ?? [];
+      const items = (r.bySkill ?? []).filter((k: { id: string }) => practiced.includes(k.id)).map((k: { id: string; title: { fr: string; ar?: string }; level: string }) => ({ id: k.id, title: lang === "fr" ? k.title.fr : k.title.ar ?? k.title.fr, level: k.level }));
+      setBilan({ total: Number(sum.total ?? 0), correct: Number(sum.correct ?? 0), items });
+    } catch { setBilan(null); }
+  }
 
   const start = () => {
     voice.current?.unlock();
-    setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null);
+    setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0);
     void call({ type: "start" }, true);
   };
   const answer = (v: string) => { interrupt(); setAwaiting(false); void call({ type: "message", text: v }); };
@@ -230,131 +261,226 @@ export function Classroom({ childId, childName, initialLang, initialMode }: { ch
 
   const avatarState = talking ? "speaking" : busy ? "thinking" : (awaiting || listening || asking) ? "listening" : "idle";
   const pick = (k: TeacherId) => { interrupt(); setTeacher(k); try { localStorage.setItem("ostad.teacher", k); } catch {} };
+  const toggleFace = () => { const n = faceMode === "photo" ? "animated" : "photo"; setFaceMode(n); try { localStorage.setItem("ostad.face", n); } catch {} };
+  const launch = (m: Mode) => { setMode(m); if (m === "homework") { setView("homework"); return; } modeRef.current = m; start(); };
+  const L = (fr: string, ar: string, da?: string) => (lang === "fr" ? fr : lang === "darija" ? da ?? ar : ar);
+  const status = !phase || phase !== "running" ? "" : talking ? L("Je t'explique…", "أشرح لك…", "كنشرح ليك…") : busy ? L("Je réfléchis…", "أفكر…", "كنفكر…") : listening ? L("Je t'écoute…", "أسمعك…", "كنسمع ليك…") : awaiting ? L("Je te laisse réfléchir…", "خذ وقتك للتفكير…", "خود وقتك تفكر…") : "";
 
-  /* ---------- Écran d'accueil ---------- */
-  if (phase === "idle") {
+  const faceEl = faceMode === "photo"
+    ? <Portrait3D ref={avatarRef} name={teacher} label={TEACHERS[teacher].label} state={avatarState} />
+    : <div className="svg-face"><TalkingAvatar ref={avatarRef} name={teacher} label={TEACHERS[teacher].label} size={280} state={avatarState} /></div>;
+  const gradeTxt = lang === "fr" ? `${home.grade === 1 ? "1re" : `${home.grade}e`} année` : `السنة ${home.grade}`;
+  const pct = home.total ? Math.round((100 * home.mastered) / home.total) : 0;
+  const dirProps = { dir: rtl ? "rtl" : "ltr", lang: lang === "fr" ? "fr" : "ar" } as const;
+
+  /* ---------- Choix du professeur ---------- */
+  if (phase === "idle" && view === "choose") {
     return (
-      <div dir={rtl ? "rtl" : "ltr"} lang={lang === "fr" ? "fr" : "ar"} className="welcome">
-        <div className="welcome-top">
-          <h1 className="welcome-title">{lang === "fr" ? `Bonjour ${childName} 👋` : `مرحبا ${childName} 👋`}</h1>
-          <select aria-label="Langue" value={lang} onChange={(e) => setLang(e.target.value as Lang)} className="btn">
-            <option value="fr">Français</option><option value="ar">العربية</option><option value="darija">الدارجة</option>
-          </select>
-        </div>
-        <p className="muted" style={{ marginTop: 0 }}>{t.choose}</p>
-        <div className="teacher-cards" role="radiogroup" aria-label={t.choose}>
+      <div {...dirProps}>
+        <h1>{L("Choisis ton professeur", "اختر أستاذك", "ختار الأستاذ ديالك")}</h1>
+        <p className="page-sub">{L("Deux styles, un même objectif : comprendre et progresser.", "أسلوبان وهدف واحد: الفهم والتقدم.", "جوج طرق وهدف واحد: نفهمو ونتقدمو.")}</p>
+        <div className="choose-grid" role="radiogroup" aria-label={t.choose}>
           {(Object.keys(TEACHERS) as TeacherId[]).map((k) => (
-            <button key={k} role="radio" aria-checked={teacher === k} aria-label={TEACHERS[k].label} className={`teacher-card ${teacher === k ? "on" : ""}`} onClick={() => pick(k)}>
-              <TalkingAvatar name={k} label={TEACHERS[k].label} size={190} state={teacher === k ? "listening" : "idle"} />
-            </button>
-          ))}
-        </div>
-        <div className="mode-cards">
-          {(["lesson", "placement", "homework"] as Mode[]).map((m) => (
-            <button key={m} className={`mode-card ${mode === m ? "on" : ""}`} onClick={() => setMode(m)} aria-pressed={mode === m}>
-              <span className="mode-icon">{{ lesson: "📚", placement: "🧭", homework: "📝" }[m]}</span>
-              <strong>{t[m]}</strong>
-              <span className="muted">{t[`${m}D` as "lessonD"]}</span>
-            </button>
-          ))}
-        </div>
-        {mode !== "homework" ? (
-          <button className="btn btn-sun btn-xl" onClick={start} disabled={busy}>{t.start} ▶</button>
-        ) : (
-          <div className="card hw-card">
-            <label className="btn btn-primary" style={{ cursor: "pointer" }}>
-              {t.photo}
-              <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
-            </label>
-            {hwItems.map((it, i) => <button key={i} className="btn" onClick={() => startHomework(it)} dir="ltr">{it.text}</button>)}
-            <div className="hw-manual" dir="ltr">
-              <input aria-label="Premier nombre" inputMode="numeric" value={hw.a} onChange={(e) => setHw({ ...hw, a: e.target.value.replace(/\D/g, "") })} />
-              <select aria-label="Opération" value={hw.op} onChange={(e) => setHw({ ...hw, op: e.target.value })} className="btn"><option value="+">+</option><option value="-">−</option><option value="x">×</option><option value="/">÷</option></select>
-              <input aria-label="Second nombre" inputMode="numeric" value={hw.b} onChange={(e) => setHw({ ...hw, b: e.target.value.replace(/\D/g, "") })} />
-              <button className="btn btn-sun" disabled={!hw.a || !hw.b || busy} onClick={() => startHomework({ text: `${hw.a} ${hw.op} ${hw.b}`, operation: hw.op, a: Number(hw.a), b: Number(hw.b) })}>{t.manual} ▶</button>
+            <div key={k} className={`card choose-card ${teacher === k ? "on" : ""}`}>
+              <div><h3>{TEACHERS[k].label} <span className="tag tag-ai">IA</span></h3><p className="muted" style={{ margin: 0 }}>{k === "salma" ? L("Douce et encourageante", "لطيفة ومشجعة") : L("Dynamique et patient", "نشيط وصبور")}</p></div>
+              <Portrait3D name={k} label={TEACHERS[k].label} state={teacher === k ? "listening" : "idle"} />
+              <button role="radio" aria-checked={teacher === k} aria-label={TEACHERS[k].label} className="btn btn-gold btn-block" onClick={() => { pick(k); setView("home"); }}>{L("Choisir ce professeur", "اختر هذا الأستاذ", "ختار هاد الأستاذ")}</button>
             </div>
+          ))}
+        </div>
+        <p className="foot-note">{L("Le choix du professeur conserve le même parcours pédagogique.", "اختيار الأستاذ لا يغير المسار التعليمي.")}</p>
+      </div>
+    );
+  }
+
+  /* ---------- Aide aux devoirs ---------- */
+  if (phase === "idle" && view === "homework") {
+    return (
+      <div {...dirProps}>
+        <h1>{t.homework}</h1>
+        <p className="page-sub">{t.homeworkD}</p>
+        <div className="card hw-card">
+          <label className="btn btn-teal" style={{ cursor: "pointer", justifySelf: "start" }}>
+            {t.photo}
+            <input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" hidden onChange={(e) => e.target.files?.[0] && uploadPhoto(e.target.files[0])} />
+          </label>
+          {hwItems.map((it, i) => <button key={i} className="btn" onClick={() => startHomework(it)} dir="ltr">{it.text} ▶</button>)}
+          <p className="muted" style={{ margin: 0 }}>{L("Ou écris le calcul :", "أو اكتب العملية:", "ولا كتب العملية:")}</p>
+          <div className="hw-manual" dir="ltr">
+            <input aria-label="Premier nombre" inputMode="numeric" value={hw.a} onChange={(e) => setHw({ ...hw, a: e.target.value.replace(/\D/g, "") })} />
+            <select aria-label="Opération" value={hw.op} onChange={(e) => setHw({ ...hw, op: e.target.value })} className="btn"><option value="+">+</option><option value="-">−</option><option value="x">×</option><option value="/">÷</option></select>
+            <input aria-label="Second nombre" inputMode="numeric" value={hw.b} onChange={(e) => setHw({ ...hw, b: e.target.value.replace(/\D/g, "") })} />
+            <button className="btn btn-gold" disabled={!hw.a || !hw.b || busy} onClick={() => startHomework({ text: `${hw.a} ${hw.op} ${hw.b}`, operation: hw.op, a: Number(hw.a), b: Number(hw.b) })}>{t.manual} ▶</button>
           </div>
-        )}
+        </div>
+        <button className="btn btn-ghost" onClick={() => setView("home")} style={{ marginTop: 12 }}>← {L("Retour", "رجوع", "رجع")}</button>
         {error && <div className="err" role="alert">{error}</div>}
       </div>
     );
   }
 
-  /* ---------- Séance ---------- */
-  return (
-    <div dir={rtl ? "rtl" : "ltr"} lang={lang === "fr" ? "fr" : "ar"} className="lesson">
-      <aside className="lesson-teacher">
-        <div className="teacher-frame">
-          <TalkingAvatar ref={avatarRef} name={teacher} label={TEACHERS[teacher].label} size={300} state={avatarState} />
-        </div>
-        <div className={`subtitle ${subtitle?.kind ?? ""}`} aria-live="polite" dir="auto" data-testid="subtitle">
-          {subtitle ? <MathText text={subtitle.text} /> : "…"}
-          {talking && <button className="skip" onClick={interrupt}>{t.skip}</button>}
-        </div>
-        {progress && phase === "running" && mode !== "placement" && (
-          <div className="mastery">
-            <div className="mastery-head"><span>{lang === "fr" ? progress.title.fr : progress.title.ar ?? progress.title.fr}</span><span>{t.mastery} {progress.mastery}%</span></div>
-            <div className="bar"><span style={{ width: `${progress.mastery}%` }} /></div>
+  /* ---------- Espace enfant ---------- */
+  if (phase === "idle") {
+    return (
+      <div {...dirProps}>
+        <div className="child-top">
+          <div>
+            <h1>{lang === "fr" ? `Bonjour, ${childName} !` : `${lang === "darija" ? "السلام" : "مرحبا"}، ${childName}!`}</h1>
+            <p className="page-sub">{gradeTxt} · {L("Ton parcours, à ton rythme", "مسارك بإيقاعك", "المسار ديالك على حساب الوقت ديالك")}</p>
           </div>
-        )}
+          <button className="btn btn-small" onClick={() => setView("choose")}>{L("Changer de professeur", "تغيير الأستاذ", "بدل الأستاذ")}</button>
+        </div>
+        <div className="home-grid">
+          <div className="card ready-card">
+            <div>
+              <h2>{L("Prêt à apprendre ?", "مستعد للتعلم؟", "واجد تتعلم؟")}</h2>
+              <p className="muted">{home.lastSkill ? L(`Reprends ta dernière séance : ${home.lastSkill}`, `تابع حصتك الأخيرة: ${home.lastSkill}`, `كمل الحصة اللخرة: ${home.lastSkill}`) : L("Commence par faire connaissance avec ton professeur.", "ابدأ بالتعرف على أستاذك.", "بدا بالتعرف على الأستاذ ديالك.")}</p>
+              <button className="btn btn-gold btn-xl" onClick={() => launch(home.lastSkill ? "lesson" : "placement")} disabled={busy}>{home.lastSkill ? L("Continuer mon cours", "تابع درسي", "كمل الدرس ديالي") : L("Faisons connaissance", "لنتعارف", "يالله نتعرفو")} ▶</button>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={`/img/${teacher}.webp`} alt={TEACHERS[teacher].label} width={160} height={190} />
+          </div>
+          <div className="card progress-card">
+            <h3>{L("Mes progrès", "تقدمي", "التقدم ديالي")}</h3>
+            <p className="muted" style={{ margin: 0 }}>{L("Mathématiques", "الرياضيات")}</p>
+            <div className="stat" data-testid="child-mastery">{pct} %</div>
+            <div className="bar"><span style={{ width: `${pct}%` }} /></div>
+            <p className="muted" style={{ fontSize: 13, marginTop: 8 }}>{L(`${home.mastered} notion(s) acquise(s) sur ${home.total}`, `${home.mastered} من ${home.total} دروس متقنة`)}</p>
+          </div>
+        </div>
+        <div className="mode-grid">
+          {([["lesson", "📚", t.lesson, t.lessonD], ["homework", "📝", t.homework, t.homeworkD], ["placement", "🧭", L("Évaluation", "التقييم"), L("Trouver ton point de départ", "اعرف من أين تبدأ", "عرف منين تبدا")]] as [Mode, string, string, string][]).map(([m, ic, h, d]) => (
+            <div key={m} className="card mode-card2">
+              <span className="mode-emoji" aria-hidden>{ic}</span>
+              <h3>{h}</h3>
+              <p className="muted">{d}</p>
+              <button className="btn btn-teal" onClick={() => launch(m)} disabled={busy} aria-label={h}>{L("Commencer", "ابدأ", "بدا")}</button>
+            </div>
+          ))}
+        </div>
+        {error && <div className="err" role="alert" style={{ marginTop: 12 }}>{error}</div>}
+      </div>
+    );
+  }
+
+  /* ---------- Bilan de fin de séance ---------- */
+  if (phase === "ended") {
+    const ST: Record<string, string> = { mastered: L("Acquis", "مكتسب"), fragile: L("En cours", "قيد التعلم"), gap: L("À revoir", "للمراجعة"), unknown: L("À découvrir", "للاكتشاف") };
+    const total = bilan?.total ?? 0, ok = bilan?.correct ?? 0;
+    return (
+      <div {...dirProps}>
+        <h1>{L("Bravo, séance terminée !", "أحسنت، انتهت الحصة!", "برافو، سالات الحصة!")}</h1>
+        <p className="page-sub">{L("Tu as fait des progrès. Voici ce que tu as appris.", "لقد تقدمت. إليك ما تعلمته.", "تقدمتي. هادشي اللي تعلمتي.")}</p>
+        <div className="grid-2">
+          <div className="card">
+            <h3>{L("Ton bilan", "حصيلتك")}</h3>
+            <p className="muted">{bilan?.items.map((i) => i.title).join(", ") || "—"}</p>
+            <div className="stat" style={{ fontSize: 54 }} data-testid="summary">{ok} / {total}</div>
+            <p className="muted">{mode === "placement" ? L("Questions répondues juste", "أجوبة صحيحة") : L("Exercices réussis", "تمارين ناجحة")}</p>
+            <div className="bar" style={{ margin: "10px 0 18px" }}><span style={{ width: `${total ? (100 * ok) / total : 0}%` }} /></div>
+            <button className="btn btn-gold" onClick={() => { setPhase("idle"); setView("home"); setScene(null); setSteps([]); window.location.reload(); }}>{L("Retour à mon espace", "العودة إلى فضائي", "رجع للفضاء ديالي")}</button>
+          </div>
+          <div className="card">
+            <h3>{L("La prochaine étape", "الخطوة التالية")}</h3>
+            <p className="card-sub">{mode === "placement" ? L("Ton parcours personnalisé est prêt.", "مسارك الشخصي جاهز.") : L("On continue à consolider tes acquis.", "نواصل تثبيت مكتسباتك.")}</p>
+            {bilan?.items.length ? bilan.items.map((i) => <div key={i.id} className="row-item"><span>{i.title}</span><span className={`st st-${i.level}`}>{ST[i.level] ?? i.level}</span></div>) : <div className="empty">{history.filter((m) => m.kind === "summary").at(-1)?.text ?? "—"}</div>}
+            <details className="history" style={{ marginTop: 14 }}>
+              <summary>{L("Revoir les exercices", "مراجعة التمارين")} ({history.filter((m) => m.kind === "exercise").length})</summary>
+              <div className="history-log">{history.map((m, i) => <div key={i} className={`bubble ${m.role} ${m.kind ?? ""}`} dir="auto"><MathText text={m.text} />{m.steps?.length ? <ol>{m.steps.map((x, j) => <li key={j}><MathText text={x} /></li>)}</ol> : null}</div>)}</div>
+            </details>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------- Salle de classe ---------- */
+  const title = progress ? (lang === "fr" ? progress.title.fr : progress.title.ar ?? progress.title.fr) : mode === "placement" ? L("Faisons connaissance", "لنتعارف") : L("Cours particulier", "درس خصوصي");
+  const currentEx = [...history].reverse().find((m) => m.kind === "exercise");
+  return (
+    <div {...dirProps}>
+      <div className="lesson-head">
+        <div>
+          <h1>{title}</h1>
+          <p className="crumbs">{L("Mathématiques", "الرياضيات")} / {gradeTxt} / {L(`Exercice ${Math.max(1, exCount)}`, `التمرين ${Math.max(1, exCount)}`)}</p>
+        </div>
         <div className="lesson-tools">
           <select aria-label="Langue" value={lang} onChange={(e) => { interrupt(); setLang(e.target.value as Lang); }} className="btn btn-small">
             <option value="fr">FR</option><option value="ar">العربية</option><option value="darija">الدارجة</option>
           </select>
           <button className="btn btn-small" aria-pressed={voiceOn} aria-label="Voix" onClick={() => { interrupt(); setVoiceOn(!voiceOn); }}>{voiceOn ? "🔊" : "🔇"}</button>
-          {phase === "running" && <button className="btn btn-small btn-ghost" onClick={() => action("end")}>{t.end}</button>}
+          <button className="btn btn-small" onClick={() => action("end")} disabled={busy}>{t.end}</button>
         </div>
-      </aside>
+      </div>
+      <div className="lesson">
+        <aside className="lesson-teacher">
+          <div className="card teacher-card">
+            <h3>{TEACHERS[teacher].label} <span className="tag tag-ai">IA</span></h3>
+            <div className="teacher-status" aria-live="polite">{status}</div>
+            <div className="teacher-frame">{faceEl}</div>
+            {progress && mode !== "placement" && (
+              <div className="mastery">
+                <div className="mastery-head"><span>{t.mastery}</span><span>{progress.mastery}%</span></div>
+                <div className="bar"><span style={{ width: `${progress.mastery}%` }} /></div>
+              </div>
+            )}
+            <button className="btn btn-small btn-ghost face-toggle" onClick={toggleFace}>{faceMode === "photo" ? L("👄 Visage animé (lèvres)", "👄 وجه متحرك") : L("🖼️ Portrait 3D", "🖼️ صورة ثلاثية الأبعاد")}</button>
+          </div>
+          <div className={`subtitle ${subtitle?.kind ?? ""}`} aria-live="polite" dir="auto" data-testid="subtitle">
+            {subtitle ? <MathText text={subtitle.text} /> : "…"}
+            {talking && <button className="skip" onClick={interrupt}>{t.skip}</button>}
+          </div>
+        </aside>
 
-      <section className="lesson-main">
-        <div className="board-wrap">
-          <Whiteboard scene={scene} steps={steps} activeStep={activeStep} />
-          {cheer > 0 && <div key={cheer} className="cheer" aria-hidden>✨ {t.bravo} ✨</div>}
-        </div>
+        <section className="lesson-main">
+          <div className="card board-card">
+            <h3>{L("Tableau interactif", "السبورة التفاعلية", "السبورة")}</h3>
+            <div className="board-wrap">
+              <Whiteboard scene={scene} steps={steps} activeStep={activeStep} />
+              {cheer > 0 && <div key={cheer} className="cheer" aria-hidden>✨ {t.bravo} ✨</div>}
+            </div>
+            {currentEx && <p className="board-question" dir="auto"><MathText text={currentEx.text} /></p>}
+          </div>
 
-        {phase === "running" ? (
           <div className={`answer-zone ${awaiting ? "your-turn" : ""}`}>
             <div className="answer-head">
-              <span className={`turn-badge ${awaiting ? "on" : ""}`} data-testid="turn">{listening ? t.listening : awaiting ? t.yourTurn : busy ? "…" : "🎧"}</span>
-              <div className="chips">
-                {mode !== "placement" && <button className="chip" disabled={busy} onClick={() => action("hint")}>💡 {t.hint}</button>}
-                {mode !== "placement" && <button className="chip" disabled={busy} onClick={() => action("explain_again")}>🔄 {t.again}</button>}
-                <button className="chip" disabled={busy} onClick={() => answer(lang === "fr" ? "je ne sais pas" : lang === "ar" ? "لا أعرف" : "ما عرفتش")}>🤔 {t.idk}</button>
-                {mode !== "placement" && <button className="chip" onClick={() => { interrupt(); setAsking(!asking); }}>❓ {t.ask}</button>}
+              <div className="answer-title">
+                <strong>{L("À toi de jouer !", "دورك!", "دابا نتا!")}</strong>
+                <span>{L("Réponds à voix haute ou écris ta réponse.", "أجب بصوت عال أو اكتب جوابك.", "جاوب بالصوت ولا كتب الجواب.")}</span>
               </div>
+              <span className={`turn-badge ${awaiting ? "on" : ""}`} data-testid="turn">{listening ? t.listening : awaiting ? t.yourTurn : busy ? "…" : "🎧"}</span>
+            </div>
+            <div className="actions-row">
+              <button className={`act ${listening ? "mic-on" : ""}`} onClick={toggleMic} aria-pressed={listening}>🎤 {L("Microphone", "الميكروفون")}</button>
+              {mode !== "placement" && <button className="act" disabled={busy} onClick={() => action("hint")}>💡 {t.hint}</button>}
+              {mode !== "placement" && <button className="act" disabled={busy} onClick={() => action("explain_again")}>🔄 {t.again}</button>}
+              <button className="act alt" disabled={busy} onClick={() => answer(lang === "fr" ? "je ne sais pas" : lang === "ar" ? "لا أعرف" : "ما عرفتش")}>🤔 {t.idk}</button>
+              {mode !== "placement" && <button className="act alt" onClick={() => { interrupt(); setAsking(!asking); }}>❓ {t.ask}</button>}
             </div>
             {asking ? (
               <form className="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
                 <input autoFocus value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t.askPh} aria-label={t.ask} />
-                <button className="btn btn-primary" aria-label="Envoyer">➤</button>
+                <button className="btn btn-teal" aria-label="Envoyer">➤</button>
               </form>
             ) : (
-              <div className="answer-row">
-                <AnswerPad kind={kind} options={options} disabled={busy || !awaiting} onSubmit={answer} t={t} />
-                <button className={`mic ${listening ? "mic-on" : ""}`} onClick={toggleMic} aria-pressed={listening} aria-label={t.mic}>🎤<span>{t.mic}</span></button>
-              </div>
+              <AnswerPad kind={kind} options={options} disabled={busy || !awaiting} onSubmit={answer} t={t} />
             )}
+            {error && <div className="err" role="alert">{error}</div>}
           </div>
-        ) : (
-          <div className="answer-zone end-zone">
-            <div className="subtitle summary" dir="auto" data-testid="summary"><MathText text={history.filter((m) => m.kind === "summary").at(-1)?.text ?? ""} /></div>
-            <button className="btn btn-sun btn-xl" onClick={() => { setPhase("idle"); setScene(null); setSteps([]); }}>{t.newS} ▶</button>
-          </div>
-        )}
-        {error && <div className="err" role="alert">{error}</div>}
 
-        <details className="history">
-          <summary>🗒️ {t.log} ({history.length})</summary>
-          <div className="history-log">
-            {history.map((m, i) => (
-              <div key={i} className={`bubble ${m.role} ${m.kind ?? ""}`} dir="auto">
-                <MathText text={m.text} />
-                {m.steps?.length ? <ol>{m.steps.map((s, j) => <li key={j}><MathText text={s} /></li>)}</ol> : null}
-              </div>
-            ))}
-          </div>
-        </details>
-      </section>
+          <details className="history">
+            <summary>🗒️ {t.log} ({history.length})</summary>
+            <div className="history-log">
+              {history.map((m, i) => (
+                <div key={i} className={`bubble ${m.role} ${m.kind ?? ""}`} dir="auto">
+                  <MathText text={m.text} />
+                  {m.steps?.length ? <ol>{m.steps.map((x, j) => <li key={j}><MathText text={x} /></li>)}</ol> : null}
+                </div>
+              ))}
+            </div>
+          </details>
+        </section>
+      </div>
     </div>
   );
 }

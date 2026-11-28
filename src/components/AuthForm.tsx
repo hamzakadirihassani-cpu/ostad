@@ -1,11 +1,14 @@
 "use client";
 import { useEffect, useState } from "react";
+import type { UiLang } from "@/lib/i18n";
+import { tr } from "@/lib/i18n";
 
 /**
  * Formulaire parent. Envoi HTML natif (POST /api/auth/form) : fonctionne même si
- * JavaScript est bloqué ou ne démarre pas. JavaScript ne sert qu'à changer d'onglet.
+ * JavaScript ne démarre pas. JavaScript ne sert qu'à changer d'onglet et afficher l'erreur.
  */
-export function AuthForm() {
+export function AuthForm({ lang = "fr" }: { lang?: UiLang }) {
+  const t = tr(lang).auth;
   const [mode, setMode] = useState<"signup" | "login">("signup");
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -17,23 +20,21 @@ export function AuthForm() {
   return (
     <form className="card" method="post" action="/api/auth/form" style={{ display: "grid", gap: 14 }} aria-label="Espace parents">
       <input type="hidden" name="mode" value={mode} />
-      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        <button type="button" className={`btn ${mode === "signup" ? "btn-primary" : ""}`} onClick={() => setMode("signup")}>Créer un compte famille</button>
-        <button type="button" className={`btn ${mode === "login" ? "btn-primary" : ""}`} onClick={() => setMode("login")}>Se connecter</button>
+      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <button type="button" className={`btn btn-small ${mode === "signup" ? "btn-teal" : ""}`} onClick={() => setMode("signup")}>{t.create}</button>
+        <button type="button" className={`btn btn-small ${mode === "login" ? "btn-teal" : ""}`} onClick={() => setMode("login")}>{t.login}</button>
       </div>
-      <label className="field">E-mail du parent<input type="email" name="email" required autoComplete="email" /></label>
-      <label className="field">Mot de passe (10 caractères min.)<input type="password" name="password" required minLength={10} autoComplete={mode === "signup" ? "new-password" : "current-password"} /></label>
-      {mode === "signup" && (
+      <h3 style={{ margin: 0 }}>{mode === "signup" ? t.create : t.login}</h3>
+      <label className="field">{t.email}<input type="email" name="email" required autoComplete="email" placeholder="parent@exemple.ma" /></label>
+      <label className="field">{t.password}<input type="password" name="password" required minLength={10} autoComplete={mode === "signup" ? "new-password" : "current-password"} /></label>
+      {mode === "signup" ? (
         <>
-          <label style={{ display: "flex", gap: 10, fontSize: 14 }}><input type="checkbox" name="isParent" required /> Je suis le parent ou le tuteur légal des enfants que j&apos;inscris.</label>
-          <label style={{ display: "flex", gap: 10, fontSize: 14 }}>
-            <input type="checkbox" name="consent" required />
-            <span>J&apos;accepte le traitement des données de mes enfants décrit dans la <a href="/confidentialite">politique de confidentialité</a> : prénom ou surnom, année scolaire, résultats d&apos;apprentissage. Aucune publicité, aucune revente. Je peux exporter ou supprimer ces données à tout moment.</span>
-          </label>
+          <label className="check"><input type="checkbox" name="isParent" required /> {t.isParent}</label>
+          <label className="check"><input type="checkbox" name="consent" required /><span>{t.consent} <a href="/confidentialite">↗</a></span></label>
         </>
-      )}
+      ) : <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t.forgot}</p>}
       {error && <div className="err" role="alert">{error}</div>}
-      <button type="submit" className="btn btn-sun">{mode === "signup" ? "Commencer l'essai gratuit de 14 jours" : "Se connecter"}</button>
+      <button type="submit" className="btn btn-gold">{mode === "signup" ? t.submitCreate : t.submitLogin}</button>
     </form>
   );
 }

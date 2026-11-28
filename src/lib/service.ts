@@ -179,11 +179,13 @@ export async function childReport(childId: string) {
     return acc + Math.max(0, (new Date(String(last)).getTime() - new Date(String(r.started_at)).getTime()) / 60000);
   }, 0);
   const results = await q.get("SELECT COUNT(*) AS n, COALESCE(SUM(correct),0) AS ok FROM attempts WHERE child_id = ? AND at >= ?", childId, since);
+  const prevSince = new Date(Date.now() - 14 * 86400000).toISOString();
+  const prev = await q.get("SELECT COUNT(*) AS n, COALESCE(SUM(correct),0) AS ok FROM attempts WHERE child_id = ? AND at >= ? AND at < ?", childId, prevSince, since);
   const misconceptions = await q.all("SELECT misconception, COUNT(*) AS n FROM attempts WHERE child_id = ? AND misconception IS NOT NULL GROUP BY misconception ORDER BY n DESC LIMIT 5", childId);
   const alerts = await q.all("SELECT id, category, excerpt, at, acknowledged FROM alerts WHERE child_id = ? ORDER BY at DESC LIMIT 20", childId);
   const planRow = await q.get("SELECT plan FROM study_plans WHERE child_id = ?", childId);
   const recommendations = bySkill.filter((s) => s.level === "gap" || s.level === "fragile").slice(0, 3).map((s) => ({ skill: s.id, title: s.title, text: s.level === "gap" ? "Notion à reprendre : 10 minutes, 3 fois cette semaine." : "Notion fragile : une courte révision suffit." }));
-  return { bySkill, sessions, minutesWeek: Math.round(minutesWeek), results: { total: Number(results?.n ?? 0), correct: Number(results?.ok ?? 0) }, misconceptions, alerts, plan: planRow ? JSON.parse(String(planRow.plan)) : null, recommendations, settings: await childSettings(childId), aiAvailable: isAiEnabled() };
+  return { bySkill, sessions, minutesWeek: Math.round(minutesWeek), results: { total: Number(results?.n ?? 0), correct: Number(results?.ok ?? 0) }, previous: { total: Number(prev?.n ?? 0), correct: Number(prev?.ok ?? 0) }, misconceptions, alerts, plan: planRow ? JSON.parse(String(planRow.plan)) : null, recommendations, settings: await childSettings(childId), aiAvailable: isAiEnabled() };
 }
 
 export async function exportFamily(parentId: string) {

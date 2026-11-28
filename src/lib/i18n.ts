@@ -1,0 +1,52 @@
+/** Textes de l'interface (FR / arabe / darija). La langue est mémorisée dans le cookie `ostad_lang`. */
+export type UiLang = "fr" | "ar" | "darija";
+export const LANG_COOKIE = "ostad_lang";
+export const isRtl = (l: UiLang) => l !== "fr";
+export const asLang = (v: unknown): UiLang => (v === "ar" || v === "darija" ? v : "fr");
+
+const fr = {
+  nav: { home: "Accueil", how: "Comment ça marche ?", teachers: "Nos professeurs IA", parents: "Pour les parents", parentSpace: "Espace parents", plans: "Abonnements", logout: "Déconnexion", child: "Espace enfant", classroom: "Salle de classe", login: "Connexion", admin: "Administration" },
+  hero: { tag: "Primaire · Maroc · Mathématiques", t1: "Un vrai professeur particulier,", t2: "qui parle, écoute et s'adapte", t3: "à ton enfant.", sub: "Apprends les mathématiques avec un professeur IA conçu pour les élèves du primaire au Maroc. Il explique, pose des questions, t'écoute et t'aide à progresser, à ton rythme.", cta: "Essayer maintenant", free: "Gratuit", noSignup: "Sans inscription", noAds: "Sans publicité", grade: (g: number) => `${g === 1 ? "1re" : `${g}e`} année` },
+  features: [
+    ["Il parle avec ton enfant", "Une vraie conversation : il pose des questions, écoute et relance."],
+    ["Il repère les difficultés", "Il identifie ce qui bloque vraiment et propose des exercices adaptés."],
+    ["Il guide pas à pas", "Des explications claires, étape par étape, jusqu'à la bonne réponse."],
+    ["Les parents suivent tout", "Les progrès, les points forts, les difficultés et le temps d'apprentissage."],
+  ],
+  how: { title: "Comment ça marche ?", steps: [["Faisons connaissance", "Une évaluation bienveillante situe l'enfant, notion par notion."], ["Un cours qui s'adapte", "Le professeur explique, pose la question, attend, relance et corrige pas à pas."], ["Des révisions au bon moment", "Les notions reviennent juste avant d'être oubliées."]] },
+  teachersSec: { title: "Nos professeurs IA", salma: "Douce et encourageante", amine: "Dynamique et patient", note: "Ce sont des intelligences artificielles : elles ne remplacent ni l'enseignant ni les parents." },
+  parentsSec: { title: "Pour les parents", points: ["Progression par notion, à partir des exercices réellement faits", "Temps d'apprentissage, horaires autorisés, durée des séances", "Alertes si l'enfant exprime une difficulté personnelle", "Export et suppression des données à tout moment"], cta: "Créer un compte famille" },
+  child: { hello: (n: string) => `Bonjour, ${n} !`, gradeLine: (g: number) => `${g === 1 ? "1re" : `${g}e`} année du primaire · Ton parcours, à ton rythme`, ready: "Prêt à apprendre ?", resume: (s: string) => `Reprends ta dernière séance : ${s}`, firstTime: "Commence par faire connaissance avec ton professeur.", continue: "Continuer mon cours", start: "Commencer", progress: "Mes progrès", maths: "Mathématiques", lesson: "Cours particulier", lessonD: "Apprendre avec ton professeur", homework: "Aide aux devoirs", homeworkD: "Comprendre sans copier", placement: "Évaluation", placementD: "Trouver ton point de départ", change: "Changer de professeur", choose: "Choisis ton professeur", chooseSub: "Deux styles, un même objectif : comprendre et progresser.", pick: "Choisir ce professeur", chosen: "Professeur choisi ✓", mastered: (a: number, b: number) => `${a} notion${a > 1 ? "s" : ""} acquise${a > 1 ? "s" : ""} sur ${b}` },
+  done: { title: "Bravo, séance terminée !", sub: "Tu as fait des progrès. Voici ce que tu as appris.", bilan: "Ton bilan", ok: "Exercices réussis", next: "La prochaine étape", nextSub: "On continue à consolider tes acquis.", back: "Retour à mon espace", review: "Revoir les exercices", status: { mastered: "Acquis", fragile: "En cours", gap: "À revoir", unknown: "À découvrir" } },
+  auth: { title: "Compte famille", sub: "Créer un espace sécurisé pour suivre chaque enfant.", welcome: "Bienvenue sur Ostad IA", welcomeSub: "Le soutien scolaire à la maison.", create: "Créer un compte", login: "Se connecter", email: "E-mail du parent", password: "Mot de passe (10 caractères min.)", isParent: "Je suis le parent ou le tuteur légal des enfants que j'inscris.", consent: "J'accepte le traitement des données de mes enfants décrit dans la politique de confidentialité : prénom ou surnom, année scolaire, résultats d'apprentissage. Aucune publicité, aucune revente.", submitCreate: "Créer mon compte", submitLogin: "Se connecter", forgot: "Mot de passe oublié : la réinitialisation par e-mail n'est pas encore disponible. Créez un nouveau compte ou contactez le support." },
+  plans: { title: "Choisissez votre formule", sub: "Des offres adaptées à chaque famille.", discovery: "Découverte", free: "Gratuit", d: ["Essai de cours", "Découverte du professeur", "Accès sans inscription"], single: "Individuel", family: "Famille", tbd: "Tarif à définir", s: ["Un enfant", "Parcours personnalisé", "Suivi parental"], f: ["Plusieurs enfants", "Bilans individuels", "Gestion des horaires"], choose: "Essayer gratuitement", soon: "Paiement bientôt disponible", trial: "Créer un compte (essai 14 jours)", note: "Les offres payantes ne sont pas encore ouvertes : aucun paiement n'est demandé." },
+};
+type Dict = typeof fr;
+
+const ar: Dict = {
+  nav: { home: "الرئيسية", how: "كيف يعمل؟", teachers: "أساتذتنا", parents: "للآباء", parentSpace: "فضاء الآباء", plans: "الاشتراكات", logout: "خروج", child: "فضاء الطفل", classroom: "القسم", login: "الدخول", admin: "الإدارة" },
+  hero: { tag: "الابتدائي · المغرب · الرياضيات", t1: "أستاذ خصوصي حقيقي،", t2: "يتكلم ويستمع ويتكيف", t3: "مع طفلك.", sub: "تعلم الرياضيات مع أستاذ ذكاء اصطناعي مصمم لتلاميذ الابتدائي في المغرب. يشرح، يطرح الأسئلة، يستمع إليك ويساعدك على التقدم بإيقاعك.", cta: "جرب الآن", free: "مجاني", noSignup: "بدون تسجيل", noAds: "بدون إشهار", grade: (g: number) => `السنة ${["", "الأولى", "الثانية", "الثالثة", "الرابعة", "الخامسة", "السادسة"][g]}` },
+  features: [
+    ["يتحدث مع طفلك", "محادثة حقيقية: يطرح الأسئلة ويستمع ويشجع."],
+    ["يكتشف الصعوبات", "يحدد ما يعيق التعلم فعلا ويقترح تمارين مناسبة."],
+    ["يرشد خطوة بخطوة", "شروح واضحة خطوة بخطوة حتى الجواب الصحيح."],
+    ["الآباء يتابعون كل شيء", "التقدم ونقاط القوة والصعوبات ووقت التعلم."],
+  ],
+  how: { title: "كيف يعمل؟", steps: [["لنتعارف", "تقييم لطيف يحدد مستوى الطفل في كل درس."], ["درس يتكيف", "يشرح الأستاذ ويطرح السؤال وينتظر ويصحح خطوة بخطوة."], ["مراجعة في الوقت المناسب", "تعود الدروس قبل أن تنسى."]] },
+  teachersSec: { title: "أساتذتنا", salma: "لطيفة ومشجعة", amine: "نشيط وصبور", note: "إنهم ذكاء اصطناعي: لا يعوضون المعلم ولا الآباء." },
+  parentsSec: { title: "للآباء", points: ["التقدم في كل درس حسب التمارين المنجزة فعلا", "وقت التعلم والأوقات المسموح بها ومدة الحصص", "تنبيهات إذا عبر الطفل عن صعوبة شخصية", "تصدير البيانات أو حذفها في أي وقت"], cta: "إنشاء حساب عائلي" },
+  child: { hello: (n: string) => `مرحبا، ${n}!`, gradeLine: (g: number) => `السنة ${g} ابتدائي · مسارك بإيقاعك`, ready: "مستعد للتعلم؟", resume: (s: string) => `تابع حصتك الأخيرة: ${s}`, firstTime: "ابدأ بالتعرف على أستاذك.", continue: "تابع درسي", start: "ابدأ", progress: "تقدمي", maths: "الرياضيات", lesson: "درس خصوصي", lessonD: "تعلم مع أستاذك", homework: "مساعدة في الواجبات", homeworkD: "افهم دون نقل", placement: "التقييم", placementD: "اعرف من أين تبدأ", change: "تغيير الأستاذ", choose: "اختر أستاذك", chooseSub: "أسلوبان وهدف واحد: الفهم والتقدم.", pick: "اختر هذا الأستاذ", chosen: "تم الاختيار ✓", mastered: (a: number, b: number) => `${a} من ${b} دروس متقنة` },
+  done: { title: "أحسنت، انتهت الحصة!", sub: "لقد تقدمت. إليك ما تعلمته.", bilan: "حصيلتك", ok: "تمارين ناجحة", next: "الخطوة التالية", nextSub: "نواصل تثبيت مكتسباتك.", back: "العودة إلى فضائي", review: "مراجعة التمارين", status: { mastered: "مكتسب", fragile: "قيد التعلم", gap: "للمراجعة", unknown: "للاكتشاف" } },
+  auth: { title: "الحساب العائلي", sub: "فضاء آمن لمتابعة كل طفل.", welcome: "مرحبا بك في أستاذ", welcomeSub: "الدعم المدرسي في البيت.", create: "إنشاء حساب", login: "تسجيل الدخول", email: "البريد الإلكتروني للولي", password: "كلمة المرور (10 أحرف على الأقل)", isParent: "أنا الأب أو الأم أو الولي القانوني للأطفال الذين أسجلهم.", consent: "أوافق على معالجة بيانات أطفالي الموصوفة في سياسة الخصوصية: الاسم أو اللقب، السنة الدراسية، نتائج التعلم. بدون إشهار وبدون بيع.", submitCreate: "إنشاء حسابي", submitLogin: "دخول", forgot: "نسيت كلمة المرور: الاسترجاع عبر البريد غير متوفر بعد." },
+  plans: { title: "اختر صيغتك", sub: "عروض تناسب كل عائلة.", discovery: "اكتشاف", free: "مجاني", d: ["حصة تجريبية", "التعرف على الأستاذ", "بدون تسجيل"], single: "فردي", family: "عائلي", tbd: "السعر سيحدد لاحقا", s: ["طفل واحد", "مسار شخصي", "متابعة الآباء"], f: ["عدة أطفال", "حصيلة لكل طفل", "تدبير الأوقات"], choose: "جرب مجانا", soon: "الأداء قريبا", trial: "إنشاء حساب (تجربة 14 يوما)", note: "العروض المؤدى عنها غير مفتوحة بعد: لا يطلب أي أداء." },
+};
+
+const darija: Dict = {
+  ...ar,
+  hero: { ...ar.hero, t1: "أستاذ خصوصي بصح،", t2: "كيهضر، كيسمع وكيتأقلم", t3: "مع ولدك.", sub: "تعلم الرياضيات مع أستاذ ذكاء اصطناعي مصاوب لتلاميذ الابتدائي فالمغرب. كيشرح، كيسول، كيسمع ليك وكيعاونك تتقدم على حساب الوقت ديالك.", cta: "جرب دابا", noSignup: "بلا تسجيل", noAds: "بلا إشهار" },
+  child: { ...ar.child, hello: (n: string) => `السلام، ${n}!`, ready: "واجد تتعلم؟", resume: (s: string) => `كمل الحصة اللخرة ديالك: ${s}`, continue: "كمل الدرس ديالي", start: "بدا", progress: "التقدم ديالي", choose: "ختار الأستاذ ديالك", pick: "ختار هاد الأستاذ" },
+  done: { ...ar.done, title: "برافو، سالات الحصة!", sub: "تقدمتي. هادشي اللي تعلمتي.", back: "رجع للفضاء ديالي" },
+};
+
+export const DICT: Record<UiLang, Dict> = { fr, ar, darija };
+export const tr = (l: UiLang) => DICT[l];

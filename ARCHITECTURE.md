@@ -52,3 +52,9 @@ Curriculum (code, versionné) : `Program { country, grades, subjects, skills[], 
 - **Mouvements** : `lib/avatar/motion.ts` — bruit lissé non périodique, états écoute / réflexion / parole.
 - **Voix** (`lib/voice/teacherVoice.ts`) : 1) voix neuronale Gemini via `/api/tts` (`lib/ai/tts.ts`, voix Kore / Puck, cache disque par phrase, préchargement de la phrase suivante, arrêt 10 min après un refus de quota) ; 2) sinon meilleure voix du navigateur (priorité « Natural / Neural / Online / Google »).
 - **Échange tour par tour** (`Classroom.tsx`) : le prof dit chaque phrase (sous-titre + tableau), pose la question, puis attend (« À toi ! ») ; réponses par boutons adaptés (< = >, pavé numérique, quotient/reste, fraction), micro, « je ne sais pas », indice, autre explication, question libre ; l'enfant peut interrompre.
+
+## Interface (refonte maquettes)
+- Charte : `src/app/globals.css` (tokens bleu nuit / turquoise / crème / doré, propriétés logiques pour le RTL), polices `@fontsource` (aucun appel externe).
+- Langue : cookie `ostad_lang` lu par `layout.tsx` (lang/dir), textes dans `src/lib/i18n.ts`, sélecteur `components/ui/LangSwitch.tsx`, en-tête `components/ui/SiteHeader.tsx`.
+- Pages : `/` accueil, `/connexion`, `/abonnements`, `/famille`, `/famille/[id]` (tableau de bord), `/classe/[id]` (espace enfant → choix du professeur → classe → bilan), `/admin` (+ `GET /api/admin/overview`, jeton `OSTAD_ADMIN_TOKEN`).
+- Professeurs : `Portrait3D.tsx` (personnages 3D animés, interface identique à `TalkingAvatar`) ; bascule « Visage animé » vers l'avatar illustré à synchronisation labiale.

@@ -7,6 +7,7 @@ type Report = {
   sessions: { id: string; mode: string; started_at: string; summary: { total?: number; correct?: number; practiced?: string[]; misconceptions?: string[]; minutes?: number; gaps?: string[] } | null }[];
   minutesWeek: number;
   results: { total: number; correct: number };
+  previous: { total: number; correct: number };
   misconceptions: { misconception: string; n: number }[];
   alerts: { id: number; category: string; excerpt: string; at: string; acknowledged: number }[];
   plan: { week: number; sessions: { skills: string[]; focus: string }[] }[] | null;
@@ -15,7 +16,8 @@ type Report = {
   aiAvailable: boolean;
 };
 
-const LVL: Record<string, string> = { mastered: "Acquis", fragile: "Fragile", gap: "À travailler", unknown: "Pas encore vu" };
+const LVL: Record<string, string> = { mastered: "Acquis", fragile: "En cours", gap: "À renforcer", unknown: "À découvrir" };
+const hm = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`);
 const MIS: Record<string, string> = {
   forgot_carry: "Oublie la retenue (addition)", smaller_from_larger: "Soustrait le petit chiffre du grand", forgot_borrow: "Oublie la retenue (soustraction)",
   added_instead: "Additionne au lieu de multiplier", table_slip: "Erreurs dans les tables", mul_forgot_carry: "Oublie la retenue (multiplication)",
@@ -27,8 +29,8 @@ const MIS: Record<string, string> = {
 const ALERT: Record<string, string> = { self_harm: "Propos inquiétants (mal-être)", abuse: "Propos évoquant des violences", bullying: "Propos évoquant du harcèlement", distress: "Peur ou tristesse exprimée" };
 const NAMES: Record<string, string> = {};
 
-export function LogoutButton() {
-  return <button className="btn" onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/"; }}>Déconnexion</button>;
+export function LogoutButton({ className = "btn-outline" }: { className?: string }) {
+  return <button className={className} onClick={async () => { await fetch("/api/auth/logout", { method: "POST" }); window.location.href = "/"; }}>Déconnexion</button>;
 }
 
 export function ParentDashboard({ childId }: { childId: string }) {
@@ -63,20 +65,45 @@ export function ParentDashboard({ childId }: { childId: string }) {
         </div>
       )}
 
-      <div className="grid-2">
-        <div className="card"><div className="muted">Temps cette semaine</div><div className="stat">{r.minutesWeek} min</div><div className="bar"><span style={{ width: `${Math.min(100, (100 * r.minutesWeek) / Math.max(1, s.weeklyGoalMinutes))}%` }} /></div><div className="muted" style={{ fontSize: 13 }}>Objectif : {s.weeklyGoalMinutes} min</div></div>
-        <div className="card"><div className="muted">Réussite (7 jours)</div><div className="stat">{pct}%</div><div className="muted" style={{ fontSize: 13 }}>{r.results.correct} / {r.results.total} exercices</div></div>
-        <div className="card"><div className="muted">Notions acquises</div><div className="stat">{mastered} / {r.bySkill.filter((k) => k.grade <= r.child.grade).length}</div><div className="muted" style={{ fontSize: 13 }}>jusqu&apos;à la {r.child.grade}e année</div></div>
-      </div>
+      {(() => {
+        const own = r.bySkill.filter((k) => k.grade <= r.child.grade);
+        const mPct = own.length ? Math.round((100 * own.filter((k) => k.level === "mastered").length) / own.length) : 0;
+        const rate = (x: { total: number; correct: number }) => (x.total ? (100 * x.correct) / x.total : null);
+        const now = rate(r.results), before = rate(r.previous);
+        const evo = now !== null && before !== null ? Math.round(now - before) : null;
+        const chapters = [...new Set(own.map((k) => k.chapter))].map((ch) => {
+          const ks = own.filter((k) => k.chapter === ch);
+          return { ch, v: Math.round((100 * ks.reduce((a, k) => a + (k.pKnown ?? 0), 0)) / ks.length), seen: ks.some((k) => k.attempts > 0 || k.pKnown !== null) };
+        });
+        return (
+          <>
+            <div className="grid-4" data-testid="kpis">
+              <div className="card"><div className="stat-label">Maîtrise</div><div className="stat">{mPct} %</div><div className="muted" style={{ fontSize: 13 }}>{mastered} notion(s) acquise(s) sur {own.length}</div></div>
+              <div className="card"><div className="stat-label">Temps de cours</div><div className="stat">{hm(r.minutesWeek)}</div><div className="bar" style={{ marginTop: 6 }}><span style={{ width: `${Math.min(100, (100 * r.minutesWeek) / Math.max(1, s.weeklyGoalMinutes))}%` }} /></div><div className="muted" style={{ fontSize: 13 }}>Objectif : {hm(s.weeklyGoalMinutes)}</div></div>
+              <div className="card"><div className="stat-label">Exercices</div><div className="stat">{r.results.total}</div><div className="muted" style={{ fontSize: 13 }}>{pct} % réussis cette semaine</div></div>
+              <div className="card"><div className="stat-label">Évolution</div><div className="stat">{evo === null ? "—" : `${evo > 0 ? "+" : ""}${evo} pts`}</div><div className="muted" style={{ fontSize: 13 }}>{evo === null ? "Disponible après 2 semaines d'activité" : "Réussite vs semaine précédente"}</div></div>
+            </div>
+            <div className="grid-2">
+              <div className="card">
+                <h3>Compétences</h3>
+                <p className="card-sub">Progression par domaine (estimation de maîtrise)</p>
+                {chapters.map((c) => <div key={c.ch} className="domain"><div style={{ display: "flex", justifyContent: "space-between" }}><span>{c.ch}</span><span className="muted">{c.seen ? `${c.v} %` : "—"}</span></div><div className="bar"><span style={{ width: `${c.v}%` }} /></div></div>)}
+              </div>
+              <div className="card">
+                <h3>Recommandations</h3>
+                <p className="card-sub">Priorités de la semaine</p>
+                {r.recommendations.length === 0 && <div className="empty">Lancez « Évaluation » dans l&apos;espace enfant pour obtenir des priorités.</div>}
+                {r.recommendations.map((x, i) => <div key={x.skill} className="row-item"><span>{x.title.fr}</span><span className={`st ${i === 0 ? "st-gap" : "st-fragile"}`}>{i === 0 ? "Priorité" : "À renforcer"}</span></div>)}
+                {r.sessions.length > 0 && <div className="row-item"><span>Compte rendu de la dernière séance</span><a className="st st-mastered" href="#comptes-rendus">Disponible</a></div>}
+                <h3 style={{ marginTop: 18 }}>Difficultés repérées</h3>
+                {r.misconceptions.length === 0 ? <p className="muted">Aucune erreur récurrente pour l&apos;instant.</p> : <ul>{r.misconceptions.map((m) => <li key={m.misconception}>{MIS[m.misconception] ?? m.misconception} <span className="muted">({m.n}×)</span></li>)}</ul>}
+              </div>
+            </div>
+          </>
+        );
+      })()}
 
       <div className="grid-2">
-        <div className="card">
-          <h3 style={{ marginTop: 0 }}>Recommandations</h3>
-          {r.recommendations.length === 0 && <p className="muted">Lancez « Faisons connaissance » pour obtenir un parcours personnalisé.</p>}
-          {r.recommendations.map((x) => <p key={x.skill}><strong>{x.title.fr}</strong><br /><span className="muted">{x.text}</span></p>)}
-          <h3>Difficultés repérées</h3>
-          {r.misconceptions.length === 0 ? <p className="muted">Aucune erreur récurrente pour l&apos;instant.</p> : <ul>{r.misconceptions.map((m) => <li key={m.misconception}>{MIS[m.misconception] ?? m.misconception} <span className="muted">({m.n}×)</span></li>)}</ul>}
-        </div>
         <div className="card">
           <h3 style={{ marginTop: 0 }}>Réglages</h3>
           <div style={{ display: "grid", gap: 10 }}>
@@ -101,25 +128,24 @@ export function ParentDashboard({ childId }: { childId: string }) {
         </div>
       )}
 
-      <div className="card" style={{ overflowX: "auto" }}>
-        <h3 style={{ marginTop: 0 }}>Compétences — Mathématiques</h3>
-        <table className="skills">
-          <thead><tr><th>Notion</th><th>Année</th><th>Niveau</th><th>Maîtrise</th><th>Prochaine révision</th></tr></thead>
-          <tbody>{r.bySkill.map((k) => (
-            <tr key={k.id}>
-              <td>{k.title.fr}{k.verification !== "verified_official" && <span className="muted" title="Placement par année à confirmer contre le programme officiel"> *</span>}</td>
-              <td>{k.grade}</td>
-              <td className={`lvl-${k.level}`}>{LVL[k.level]}</td>
-              <td style={{ minWidth: 100 }}>{k.pKnown !== null ? <div className="bar"><span style={{ width: `${Math.round(k.pKnown * 100)}%` }} /></div> : "—"}</td>
-              <td className="muted">{k.nextReview && k.level === "mastered" ? new Date(k.nextReview).toLocaleDateString("fr-MA") : "—"}</td>
-            </tr>
-          ))}</tbody>
-        </table>
-        <p className="muted" style={{ fontSize: 12 }}>* Notion alignée sur le programme marocain d&apos;après une source secondaire (TIMSS 2023) ; l&apos;année exacte reste à confirmer sur le programme officiel.</p>
+      <div className="card">
+        <h3>Suivi des compétences</h3>
+        <p className="card-sub">Mathématiques · statuts calculés à partir des exercices réellement faits</p>
+        {r.bySkill.filter((k) => k.grade <= Math.max(r.child.grade, 1) + 1).map((k) => (
+          <div key={k.id} className="row-item">
+            <span>{k.title.fr} <span className="muted" style={{ fontWeight: 500, fontSize: 13 }}>· {k.grade}AP{k.level === "mastered" && k.nextReview ? ` · révision le ${new Date(k.nextReview).toLocaleDateString("fr-MA")}` : ""}</span></span>
+            <span className={`st st-${k.level}`}>{LVL[k.level]}</span>
+          </div>
+        ))}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 16 }}>
+          <a className="btn btn-teal" href="/api/parent/export">Exporter le bilan (JSON)</a>
+          <button className="btn" onClick={() => window.print()}>Imprimer</button>
+        </div>
+        <p className="foot-note">Contenus alignés sur le programme marocain d&apos;après des sources secondaires ; l&apos;année exacte de chaque notion reste à confirmer sur le document officiel du ministère.</p>
       </div>
 
       <div className="card">
-        <h3 style={{ marginTop: 0 }}>Comptes rendus des séances</h3>
+        <h3 id="comptes-rendus">Comptes rendus des séances</h3>
         {r.sessions.length === 0 && <p className="muted">Aucune séance.</p>}
         {r.sessions.map((x) => (
           <p key={x.id} style={{ borderBottom: "1px solid var(--line)", paddingBottom: 8 }}>
