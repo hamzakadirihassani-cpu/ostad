@@ -49,6 +49,11 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Build Netlify officiel (`netlify build --offline`, adaptateur `@netlify/plugin-nextjs`) : **réussi**.
 - Non testé : exécution dans l'infrastructure Netlify elle-même (le simulateur local exige un téléchargement bloqué ici) — à vérifier au premier déploiement.
 
+## Production Netlify — https://oustadia.netlify.app (2026-11-28)
+- Stockage : SQLite persisté dans Netlify Blobs (aucune configuration). Test de concurrence (2 instances, 10 écritures simultanées) : aucune perte. Défaut trouvé en production et corrigé : `getWithMetadata` ne répond pas sur une clé absente.
+- `/api/health` en ligne : base OK (≈ 130 ms), IA et voix configurées.
+- **Parcours E2E complet exécuté contre le site en ligne : SUCCÈS** (inscription, évaluation initiale, cours, indices, correction, arabe, bilan, espace parents, mobile, essai sans compte).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

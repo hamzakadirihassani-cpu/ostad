@@ -34,6 +34,7 @@ log("inscription + consentement OK");
 
 await page.fill('input[placeholder="ex. Yasmine"]', "Yasmine");
 await page.getByRole("button", { name: "Ajouter un enfant" }).click();
+await page.getByText("Lancer la séance").first().waitFor();
 // Le test peut tourner la nuit : on élargit la plage horaire autorisée (réglage parent).
 await page.evaluate(async () => {
   const { children } = await (await fetch("/api/children")).json();

@@ -30,3 +30,6 @@
 ## 2026-11-27 — Netlify
 - Base PostgreSQL (Netlify DB / Neon) en production, SQLite en local ; `netlify.toml` ; build Netlify vérifié.
 - Message d'accueil du professeur neutre (Salma / Amine).
+
+## 2026-11-28 — En ligne
+- Site public : https://oustadia.netlify.app — stockage Netlify Blobs (passer à PostgreSQL en ajoutant DATABASE_URL si le trafic augmente).
