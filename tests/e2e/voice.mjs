@@ -39,9 +39,9 @@ await p.evaluate(async () => { const { children } = await (await fetch("/api/chi
 await p.getByText("Lancer la séance").first().click(); await p.waitForURL(/classe/);
 await p.getByRole("radio", { name: "Prof. Salma" }).click(); await p.getByTestId("child-mastery").waitFor();
 const t0 = Date.now();
-await p.getByRole("button", { name: /Faisons connaissance/ }).first().click();
+await p.getByRole("button", { name: /Découvrir mon niveau en maths/ }).first().click();
 await p.waitForFunction(() => /À toi/.test(document.querySelector("[data-testid=turn]")?.textContent ?? ""), null, { timeout: 60000 });
-console.log(MODE, "| « Faisons connaissance » → première question en", Math.round((Date.now() - t0) / 100) / 10, "s");
+console.log(MODE, "| « Découvrir mon niveau » → première question en", Math.round((Date.now() - t0) / 100) / 10, "s");
 for (let i = 0; i < 3; i++) { await p.waitForFunction(() => /À toi/.test(document.querySelector("[data-testid=turn]")?.textContent ?? ""), null, { timeout: 60000 }); await p.getByRole("button", { name: /Je ne sais pas/ }).click(); await p.waitForTimeout(300); }
 const sp = await p.evaluate(() => window.__spoken);
 const real = sp.filter((x) => x.vol !== 0 && x.text !== "");

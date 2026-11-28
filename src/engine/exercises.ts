@@ -30,7 +30,12 @@ export interface Exercise {
   /** Correction pas à pas (affichée après les indices ou en bilan). */
   steps: Localized[];
   scene: Scene;
+  /** Correction guidée au tableau (petites questions une colonne à la fois), si l'exercice s'y prête. */
+  guide?: GuideStep[];
 }
+
+/** Une petite question de la correction guidée, puis ce que le professeur écrit au tableau. */
+export interface GuideStep { ask: Localized; answer: number; askScene: Scene; done: Localized; doneScene: Scene }
 
 export interface Misconception {
   code: string;
@@ -333,7 +338,53 @@ function mul1DigitFromData(a: number, b: number): Body {
       { fr: `Résultat : ${a} × ${b} = ${a * b}.`, ar: `النتيجة: ${a} × ${b} = ${a * b}.` },
     ],
     scene: columnScene(a, b, "×", "Multiplication posée"),
+    guide: mulGuide(a, b),
   };
+}
+
+/** 96 × 4 : on surligne le 6, « Combien font 6 × 4 ? », on écrit 4 et on retient 2, etc. */
+function mulGuide(a: number, b: number): GuideStep[] {
+  const ds = digits(a).reverse(); // depuis les unités
+  const COL_FR = ["unités", "dizaines", "centaines"], COL_AR = ["الوحدات", "العشرات", "المئات"];
+  const steps: GuideStep[] = [];
+  const result: (number | null)[] = [], carries: (number | null)[] = [];
+  const scene = (focus?: number): Scene => ({ title: "Multiplication posée", items: [{ type: "column", a, b, op: "×", focus, result: Array.from(result, (x) => x ?? null), carries: Array.from(carries, (x) => x ?? null) }] });
+  let carry = 0;
+  ds.forEach((d, c) => {
+    const p = d * b, last = c === ds.length - 1;
+    const askScene = scene(c);
+    if (carry === 0) {
+      const v = p;
+      if (last) { String(v).split("").reverse().forEach((x, k) => (result[c + k] = Number(x))); }
+      else { result[c] = v % 10; if (v >= 10) carries[c + 1] = Math.floor(v / 10); }
+      steps.push({
+        ask: { fr: `Combien font ${d} × ${b} ?`, ar: `كم يساوي ${d} × ${b}؟` }, answer: p, askScene,
+        done: last
+          ? { fr: `${d} × ${b} = ${p}. C'est la dernière colonne : j'écris ${p}.`, ar: `${d} × ${b} = ${p}. هذا آخر عمود: أكتب ${p}.` }
+          : v >= 10
+            ? { fr: `${d} × ${b} = ${p}. J'écris ${v % 10} sous les ${COL_FR[c]} et je retiens ${Math.floor(v / 10)} au-dessus des ${COL_FR[c + 1]}.`, ar: `${d} × ${b} = ${p}. أكتب ${v % 10} تحت ${COL_AR[c]} وأحتفظ بـ ${Math.floor(v / 10)} فوق ${COL_AR[c + 1]}.` }
+            : { fr: `${d} × ${b} = ${p}. J'écris ${v} sous les ${COL_FR[c]}, pas de retenue.`, ar: `${d} × ${b} = ${p}. أكتب ${v} تحت ${COL_AR[c]}، لا احتفاظ.` },
+        doneScene: scene(c),
+      });
+      carry = last ? 0 : Math.floor(v / 10);
+    } else {
+      steps.push({ ask: { fr: `Combien font ${d} × ${b} ?`, ar: `كم يساوي ${d} × ${b}؟` }, answer: p, askScene, done: { fr: `${d} × ${b} = ${p}. N'oublie pas la retenue ${carry} !`, ar: `${d} × ${b} = ${p}. لا تنس ${carry} المحتفظ بها!` }, doneScene: askScene });
+      const v = p + carry;
+      const plusScene = scene(c);
+      carries[c] = null;
+      if (last) { String(v).split("").reverse().forEach((x, k) => (result[c + k] = Number(x))); }
+      else { result[c] = v % 10; if (v >= 10) carries[c + 1] = Math.floor(v / 10); }
+      steps.push({
+        ask: { fr: `${p} + la retenue ${carry}, combien ?`, ar: `${p} + ${carry} المحتفظ بها، كم؟` }, answer: v, askScene: plusScene,
+        done: last
+          ? { fr: `${p} + ${carry} = ${v}. C'est la dernière colonne : j'écris ${v}.`, ar: `${p} + ${carry} = ${v}. هذا آخر عمود: أكتب ${v}.` }
+          : { fr: `${p} + ${carry} = ${v}. J'écris ${v % 10} sous les ${COL_FR[c]}${v >= 10 ? ` et je retiens ${Math.floor(v / 10)}` : ""}.`, ar: `${p} + ${carry} = ${v}. أكتب ${v % 10} تحت ${COL_AR[c]}${v >= 10 ? ` وأحتفظ بـ ${Math.floor(v / 10)}` : ""}.` },
+        doneScene: scene(c),
+      });
+      carry = last ? 0 : Math.floor(v / 10);
+    }
+  });
+  return steps;
 }
 function divExactFromData(a: number, b: number): Body {
   const q = a / b;
@@ -463,6 +514,17 @@ export function validateExercise(ex: Exercise): { ok: boolean; reason?: string }
   if (nums.some((n) => !Number.isFinite(n) || n < 0 || !Number.isInteger(n))) return { ok: false, reason: "Données invalides" };
   if (ex.answer.kind === "integer" && (ex.answer.value < 0 || !Number.isInteger(ex.answer.value))) return { ok: false, reason: "Réponse hors primaire" };
   if (ex.answer.kind === "qr" && ex.answer.remainder >= ex.data.b) return { ok: false, reason: "Reste ≥ diviseur" };
+  if (ex.guide) {
+    const rep = (x: number, n: number) => { let s = 0; for (let i = 0; i < n; i++) s += x; return s; };
+    for (const g of ex.guide) {
+      const m = g.ask.fr.match(/^Combien font (\d+) × (\d+) \?$/), p = g.ask.fr.match(/^(\d+) \+ la retenue (\d+), combien \?$/);
+      const exp = m ? rep(+m[1], +m[2]) : p ? +p[1] + +p[2] : NaN;
+      if (exp !== g.answer) return { ok: false, reason: "Correction guidée incohérente" };
+    }
+    const lastCol = ex.guide.at(-1)!.doneScene.items[0];
+    const written = lastCol?.type === "column" ? Number([...(lastCol.result ?? [])].reverse().map((d) => d ?? 0).join("")) : NaN;
+    if (expected.kind !== "integer" || written !== expected.value) return { ok: false, reason: "Résultat guidé ≠ solveur" };
+  }
   if (ex.answer.kind === "pick") {
     const o = ex.answer.options;
     if (o.length !== 3 || new Set(o).size !== 3 || !o.includes(ex.answer.value) || o.some((v) => v < 0)) return { ok: false, reason: "Propositions invalides" };

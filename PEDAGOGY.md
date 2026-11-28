@@ -40,3 +40,6 @@ Formulations arabe/darija, progression et seuils, pertinence des indices, placem
 
 ## Réponse fausse : on reste sur la même question
 Une réponse fausse (ou « je ne sais pas ») ne fait jamais passer à l'exercice suivant, en cours comme en évaluation : indice(s), puis solution étape par étape au tableau, puis l'enfant écrit lui-même la bonne réponse. La mesure (évaluation initiale, BKT, sondage des prérequis) ne compte que la 1re réponse : la reprise ne donne aucun crédit de maîtrise.
+
+## Correction guidée au tableau
+Quand l'enfant bloque sur une opération posée, le professeur ne donne pas la solution d'un bloc : il surligne une colonne, pose une petite question (« Combien font 6 × 4 ? »), écrit le chiffre et la retenue, puis passe à la colonne suivante. L'enfant lit enfin le résultat au tableau et l'écrit. Disponible pour la multiplication posée ; à étendre.

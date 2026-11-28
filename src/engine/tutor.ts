@@ -54,6 +54,9 @@ export interface Session {
    * Réponse fausse : l'enfant reste sur le même exercice jusqu'à la bonne réponse (indices, puis
    * solution au tableau). La suite déjà calculée (mesure faite sur la 1re réponse) attend ici.
    */
+  /** Correction guidée en cours (n° de la petite question) ; `guideUsed` = dernier exercice guidé. */
+  guide?: { step: number; exerciseId: string } | null;
+  guideUsed?: string | null;
   retry?: { exercise: Exercise | null; skillId: string | null; hintIndex: number; phase: Session["phase"]; messages: TutorMessage[] } | null;
 }
 
@@ -99,8 +102,12 @@ const PHRASES = {
   noMoreHints: { fr: "Je t'ai donné tous mes indices. Essaie, ou demande-moi la solution en écrivant « je ne sais pas ».", ar: "أعطيتك كل التلميحات. حاول، أو اكتب « لا أعرف » لأريك الحل.", darija: "عطيتك كاع التلميحات. جرب، ولا كتب « ما عرفتش » باش نوريك الحل." },
   timeUp: { fr: "On a bien travaillé ! Le temps prévu par tes parents est terminé. Faisons le bilan.", ar: "اشتغلنا جيدا! انتهى الوقت الذي حدده والداك. لنقم بالحصيلة.", darija: "خدمنا مزيان! سالا الوقت اللي حددو الواليدين ديالك. يالله نديرو الحصيلة." },
   done: { fr: "Tu as terminé tout ce qui est disponible pour ton niveau. Bravo !", ar: "أنهيت كل ما هو متاح لمستواك. أحسنت!", darija: "كملتي كلشي اللي كاين لمستواك. برافو!" },
-  placementIntro: { fr: "Faisons connaissance ! Je vais te poser quelques questions pour savoir par où commencer. Ce n'est pas une note : réponds tranquillement, et si tu ne sais pas, écris « je ne sais pas ».", ar: "لنتعارف! سأطرح عليك بعض الأسئلة لأعرف من أين نبدأ. هذا ليس امتحانا: أجب بهدوء، وإذا لم تعرف اكتب « لا أعرف ».", darija: "يالله نتعرفو! غادي نسولك شي أسئلة باش نعرف منين نبداو. هادي ماشي نقطة: جاوب بالراحة، وإلا ما عرفتيش كتب « ما عرفتش »." },
+  placementIntro: { fr: "On va découvrir ton niveau en maths ! Je vais te poser quelques questions pour savoir par où commencer. Ce n'est pas une note : réponds tranquillement, et si tu ne sais pas, écris « je ne sais pas ».", ar: "لنكتشف مستواك في الرياضيات! سأطرح عليك بعض الأسئلة لأعرف من أين نبدأ. هذا ليس امتحانا: أجب بهدوء، وإذا لم تعرف اكتب « لا أعرف ».", darija: "يالله نكتاشفو المستوى ديالك فالرياضيات! غادي نسولك شي أسئلة باش نعرف منين نبداو. هادي ماشي نقطة: جاوب بالراحة، وإلا ما عرفتيش كتب « ما عرفتش »." },
   placementNext: { fr: "Merci ! Question suivante :", ar: "شكرا! السؤال التالي:", darija: "شكرا! السؤال اللي من بعد:" },
+  guideIntro: { fr: "On le fait ensemble au tableau, une colonne à la fois.", ar: "لننجزه معا على السبورة، عمودا بعد عمود.", darija: "يالله نديروه مع بعض فالسبورة، عمود بعمود." },
+  guideOk: { fr: "Oui !", ar: "نعم!", darija: "إيه!" },
+  guideWrong: { fr: "Pas tout à fait. Regarde bien le tableau :", ar: "ليس تماما. انظر جيدا إلى السبورة:", darija: "ماشي بالضبط. شوف مزيان السبورة:" },
+  guideFinal: { fr: "Bravo ! Lis le résultat écrit au tableau : combien font", ar: "أحسنت! اقرأ النتيجة المكتوبة على السبورة: كم يساوي", darija: "برافو! قرا النتيجة اللي مكتوبة فالسبورة: شحال كيدير" },
   copyAnswer: { fr: "Maintenant, à toi : écris la bonne réponse.", ar: "الآن دورك: اكتب الجواب الصحيح.", darija: "دابا نتا: كتب الجواب الصحيح." },
   lookBoard: { fr: "Pas encore. Regarde bien la solution au tableau et réessaie.", ar: "ليس بعد. انظر جيدا إلى الحل على السبورة وحاول مجددا.", darija: "مازال. شوف مزيان الحل فالسبورة وعاود جرب." },
   retryOk: { fr: "Voilà, c'est juste ! On continue.", ar: "هكذا، صحيح! نكمل.", darija: "هاهو، صحيح! نكملو." },
@@ -170,6 +177,21 @@ function keepOnExercise(ex: Exercise, hintIndex: number, dontKnow: boolean, show
   return { msgs: [...(shownSolution ? [] : [phrase("showSolution", L, "correction"), sol(ex, L)]), phrase("copyAnswer", L), exerciseMessage(ex, L)], hintIndex: ex.hints.length };
 }
 
+const gText = (l: Localized, L: Lang) => t(l, L === "darija" ? "ar" : L);
+/** Démarre la correction guidée : 1re petite question, colonne surlignée. */
+function guideStart(ex: Exercise, L: Lang): TutorMessage[] {
+  const g = ex.guide![0];
+  return [phrase("guideIntro", L), { role: "tutor", text: gText(g.ask, L), scene: g.askScene, kind: "hint" }];
+}
+/** Petite question n° i, ou (à la fin) question sur l'exercice entier, résultat visible au tableau. */
+function guideNext(ex: Exercise, i: number, L: Lang): TutorMessage[] {
+  if (i < ex.guide!.length) return [{ role: "tutor", text: gText(ex.guide![i].ask, L), scene: ex.guide![i].askScene, kind: "hint" }];
+  const op = gText(ex.prompt, L).replace(/^[^:：]*[:：]\s*/, "");
+  return [{ role: "tutor", text: `${t(PHRASES.guideFinal, L)} ${op} ?`, scene: ex.guide!.at(-1)!.doneScene, kind: "exercise" }];
+}
+const canGuide = (s: Session) => !!s.exercise?.guide?.length && s.guideUsed !== s.exercise.id && !s.guide;
+const withGuide = (s: Session): Session => ({ ...s, guide: { step: 0, exerciseId: s.exercise!.id }, guideUsed: s.exercise!.id });
+
 /**
  * Règle : une réponse fausse ne fait jamais passer à l'exercice suivant. Le moteur calcule la suite
  * (et enregistre la 1re réponse pour la mesure), mais l'enfant reste sur le même exercice jusqu'à
@@ -178,6 +200,29 @@ function keepOnExercise(ex: Exercise, hintIndex: number, dontKnow: boolean, show
 export function tutorStep(session: Session, model: Model, action: Action, skills: Skill[], now: Date): StepResult {
   const L = session.lang;
   const ex = session.exercise;
+  // Correction guidée en cours : la réponse porte sur la petite question, pas sur l'exercice entier.
+  if (session.guide && ex?.guide && session.guide.exerciseId === ex.id && session.phase === "running" && (action.type === "answer" || action.type === "hint")) {
+    const s: Session = structuredClone(session);
+    const g = ex.guide[s.guide!.step];
+    if (action.type === "hint") return { session: s, model, messages: [{ role: "tutor", text: gText(g.ask, L), scene: g.askScene, kind: "hint" }], events: [] };
+    const child: TutorMessage = { role: "child", text: action.text };
+    const dontKnow = DONT_KNOW.test(action.text);
+    const given = dontKnow ? null : parseAnswer(action.text, "integer");
+    if (!given && !dontKnow) return { session: s, model, messages: [child, phrase("notUnderstood", L)], events: [] };
+    if (given && given.kind === "integer" && given.value === g.answer) {
+      s.guide!.step++;
+      const next = s.guide!.step;
+      if (next >= ex.guide.length) s.guide = null;
+      return { session: s, model, messages: [child, phrase("guideOk", L, "praise"), { role: "tutor", text: gText(g.done, L), scene: g.doneScene, kind: "explain" }, ...guideNext(ex, next, L)], events: [] };
+    }
+    // Petite question ratée : on montre la réponse de CETTE étape et l'enfant l'écrit (on reste dessus).
+    return { session: s, model, messages: [child, phrase("guideWrong", L), { role: "tutor", text: `${gText(g.done, L).split(". ")[0]}. ${t(PHRASES.copyAnswer, L)}`, scene: g.askScene, kind: "hint" }], events: [] };
+  }
+  // Indice demandé sur un exercice guidable : la correction guidée commence.
+  if (action.type === "hint" && session.phase === "running" && canGuide(session)) {
+    const s = withGuide(structuredClone(session));
+    return { session: s, model, messages: guideStart(ex!, L), events: [] };
+  }
   // Exercice en cours de reprise
   if (session.retry && ex && session.phase === "running") {
     if (action.type === "answer") {
@@ -216,17 +261,27 @@ export function tutorStep(session: Session, model: Model, action: Action, skills
   if (!given && !dontKnow) return r;
   if (given && answersEqual(given, ex.answer)) return r;
   const moved = r.session.phase === "ended" || r.session.exercise?.id !== ex.id;
+  const guided = canGuide(session);
+  if (!moved && guided) {
+    // Bloqué : au lieu d'un indice écrit, démonstration guidée au tableau.
+    const keepMsgs = r.messages.filter((m) => m.role === "child" || (m.kind === "correction" && !m.steps && m.text !== t(PHRASES.showSolution, L)));
+    return { ...r, session: withGuide(r.session), messages: [...keepMsgs, ...guideStart(ex, L)] };
+  }
   if (!moved) return r; // le moteur garde déjà l'exercice (indice en cours)
   // Couper : ce qui est déjà dit sur l'erreur reste, la suite attend la bonne réponse.
   const lastCorr = r.messages.reduce((acc, m, i) => (m.kind === "correction" ? i : acc), -1);
   const keep = r.messages.slice(0, Math.max(lastCorr + 1, r.messages[0]?.role === "child" ? 1 : 0));
   const deferred = r.messages.slice(keep.length).filter((m) => !(m.role === "tutor" && m.kind === "info" && m.text === t(PHRASES.tryAnother, L)));
   const solutionShown = keep.some((m) => m.kind === "correction" && m.steps?.length);
-  const k = keepOnExercise(ex, session.hintIndex, dontKnow, solutionShown, L);
-  const s = r.session;
+  const k = guided
+    ? { msgs: guideStart(ex, L), hintIndex: session.hintIndex }
+    : keepOnExercise(ex, session.hintIndex, dontKnow, solutionShown, L);
+  const s = guided ? withGuide(r.session) : r.session;
   s.retry = { exercise: s.exercise, skillId: s.skillId, hintIndex: s.hintIndex, phase: s.phase, messages: deferred };
   s.exercise = ex; s.skillId = session.skillId ?? ex.skillId; s.hintIndex = k.hintIndex; s.phase = "running";
-  return { ...r, session: s, messages: [...keep, ...k.msgs] };
+  if (guided) { s.guide = { step: 0, exerciseId: ex.id }; s.guideUsed = ex.id; }
+  const keepFinal = guided ? keep.filter((m) => m.role === "child" || (m.kind === "correction" && !m.steps && m.text !== t(PHRASES.showSolution, L))) : keep;
+  return { ...r, session: s, messages: [...keepFinal, ...k.msgs] };
 }
 
 function stepCore(session: Session, model: Model, action: Action, skills: Skill[], now: Date): StepResult {

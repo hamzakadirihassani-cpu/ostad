@@ -73,7 +73,7 @@ async function answer(text) {
 }
 
 // Évaluation initiale
-await page.getByRole("button", { name: "Évaluation", exact: true }).click();
+await page.getByRole("button", { name: "Découvrir mon niveau en maths", exact: true }).click();
 let n = 0, last = "", stayed = 0;
 while (n++ < 60) {
   await waitTurn();
@@ -159,7 +159,13 @@ await d.addInitScript(() => { window.__ostadFast = true; });
 await d.goto(BASE);
 await d.getByRole("button", { name: /Essayer maintenant/ }).click({ force: true });
 await d.waitForURL(/classe/);
-log("essai sans compte OK");
+await d.getByRole("heading", { name: "En quelle année es-tu ?" }).waitFor();
+await d.getByRole("button", { name: "2e année", exact: true }).click();
+await d.waitForURL((u) => !u.search.includes("annee"));
+await d.getByRole("radio", { name: "Prof. Salma" }).click();
+await d.getByTestId("child-mastery").waitFor();
+if (!/2e année/.test(await d.locator("body").innerText())) fail("essai : l'année choisie n'est pas prise en compte");
+log("essai sans compte OK (l'année est demandée avant le 1er exercice)");
 
 if (errors.length) fail("erreurs JS : " + errors.join(" | "));
 await browser.close();

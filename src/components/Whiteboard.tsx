@@ -9,19 +9,31 @@ import type { Scene, SceneItem } from "@/engine/whiteboard";
 
 const C = { ink: "#1f2937", accent: "#0f766e", sun: "#f2a541", soft: "#d7efe9", muted: "#9ca3af" };
 
-function Column({ a, b, op }: { a: number; b: number; op: string }) {
+function Column({ a, b, op, focus, result, carries }: { a: number; b: number; op: string; focus?: number; result?: (number | null)[]; carries?: (number | null)[] }) {
   const w = Math.max(String(a).length, String(b).length) + 1;
   const x = (i: number) => 60 + i * 34;
+  const fromRight = (c: number) => w - 1 - c; // colonne n° c depuis les unités → index à l'écran
   const row = (n: number, y: number) => String(n).padStart(w, " ").split("").map((d, i) => (
-    <text key={i} x={x(i)} y={y} fontSize="34" fontWeight="700" textAnchor="middle" fill={C.ink}>{d.trim()}</text>
+    <text key={i} x={x(i)} y={y} fontSize="34" fontWeight="700" textAnchor="middle" fill={focus !== undefined && i === fromRight(focus) ? "#b45309" : C.ink} data-col={w - 1 - i}>{d.trim()}</text>
   ));
   return (
     <g className="anim-in">
+      {focus !== undefined && (
+        <rect x={x(fromRight(focus)) - 18} y={36} width={36} height={92} rx={10} fill="#FFB238" opacity="0.35" data-focus={focus}>
+          <animate attributeName="opacity" values="0.2;0.45;0.2" dur="1.6s" repeatCount="indefinite" />
+        </rect>
+      )}
+      {(carries ?? []).map((v, c) => v == null ? null : (
+        <text key={`c${c}`} x={x(fromRight(c)) + 2} y={30} fontSize="20" fontWeight="800" textAnchor="middle" fill="#dc2626" className="anim-in" data-carry={c}>{v}</text>
+      ))}
       {row(a, 70)}
       <text x={x(0) - 4} y={118} fontSize="34" fontWeight="700" textAnchor="middle" fill={C.accent}>{op}</text>
       {row(b, 118)}
       <line x1={x(0) - 22} x2={x(w - 1) + 20} y1={136} y2={136} stroke={C.ink} strokeWidth="3" strokeDasharray="400" style={{ animation: "draw .8s ease both" }} />
-      {Array.from({ length: w }).map((_, i) => <rect key={i} x={x(i) - 15} y={146} width={30} height={40} rx={6} fill="none" stroke={C.muted} strokeDasharray="4 4" />)}
+      {Array.from({ length: w }).map((_, i) => <rect key={i} x={x(i) - 15} y={146} width={30} height={40} rx={6} fill={focus !== undefined && i === fromRight(focus) ? "#fff7e6" : "none"} stroke={focus !== undefined && i === fromRight(focus) ? "#FFB238" : C.muted} strokeWidth={focus !== undefined && i === fromRight(focus) ? 2.5 : 1} strokeDasharray="4 4" />)}
+      {(result ?? []).map((v, c) => v == null ? null : (
+        <text key={`r${c}`} x={x(fromRight(c))} y={178} fontSize="30" fontWeight="800" textAnchor="middle" fill="#087F78" className="anim-in" data-result={c}>{v}</text>
+      ))}
     </g>
   );
 }

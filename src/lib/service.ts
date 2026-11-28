@@ -70,7 +70,7 @@ const pickOptionsOf = (s: Session) => (s.exercise?.answer.kind === "pick" ? s.ex
 const QUESTION_RE = /\?|؟|^(pourquoi|comment|c'est quoi|qu'est-ce|explique|علاش|كيفاش|شنو|لماذا|كيف|ما هو|why|how|what)/i;
 
 export interface TurnInput { childId: string; sessionId?: string; mode?: Mode; lang?: Lang; grade: number; action: Action | { type: "message"; text: string } }
-export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; aiUsed: boolean; alert?: string; progress?: { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }; options?: number[] }
+export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; exerciseId?: string | null; aiUsed: boolean; alert?: string; progress?: { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }; options?: number[] }
 
 export async function tutorTurn(input: TurnInput, now = new Date()): Promise<TurnOutput> {
   const { childId } = input;
@@ -139,7 +139,7 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
   const sk = r.session.skillId ? getSkill(r.session.skillId) : null;
   const progress = sk ? { skillId: sk.id, title: { fr: sk.title.fr, ar: sk.title.ar }, mastery: Math.round(100 * (r.model[sk.id]?.pKnown ?? 0)), done: r.session.attempts.filter((a) => a.correct).length } : undefined;
   const ans = r.session.exercise?.answer;
-  return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: ans?.kind ?? null, aiUsed, progress, options: ans?.kind === "pick" ? ans.options : undefined };
+  return { sessionId: r.session.id, messages: [...pre, ...r.messages], phase: r.session.phase, exerciseKind: ans?.kind ?? null, exerciseId: r.session.exercise?.id ?? null, aiUsed, progress, options: ans?.kind === "pick" ? ans.options : undefined };
 }
 
 /** Aide aux devoirs : à partir d'opérations lues (photo) ou saisies, crée une séance guidée sur CET exercice. */

@@ -22,9 +22,9 @@ interface Progress { skillId: string; title: { fr: string; ar?: string }; master
 const TEACHERS: Record<TeacherId, { label: string }> = { salma: { label: "Prof. Salma" }, amine: { label: "Prof. Amine" } };
 const VOICE_LANG: Record<Lang, string> = { fr: "fr-FR", ar: "ar-MA", darija: "ar-MA" };
 const UI = {
-  fr: { yourTurn: "À toi !", hint: "Un indice", again: "Explique autrement", ask: "Poser une question", askPh: "Ta question…", idk: "Je ne sais pas", end: "Terminer", start: "Commencer la séance", ok: "Valider", rem: "reste", mic: "Parler", listening: "Je t'écoute…", lesson: "Cours particulier", lessonD: "On apprend et on s'entraîne ensemble", placement: "Faisons connaissance", placementD: "Quelques questions pour savoir par où commencer", homework: "Aide aux devoirs", homeworkD: "On fait ton exercice ensemble, pas à ta place", choose: "Choisis ton professeur", newS: "Nouvelle séance", photo: "📷 Prendre en photo", manual: "Écrire l'exercice", skip: "Passer ⏭", mastery: "Maîtrise", bravo: "Bravo !", log: "Fil de la séance" },
-  ar: { yourTurn: "دورك!", hint: "تلميح", again: "اشرح بطريقة أخرى", ask: "اطرح سؤالا", askPh: "سؤالك…", idk: "لا أعرف", end: "إنهاء", start: "ابدأ الحصة", ok: "تأكيد", rem: "الباقي", mic: "تكلم", listening: "أنا أسمعك…", lesson: "درس خصوصي", lessonD: "نتعلم ونتدرب معا", placement: "لنتعارف", placementD: "بعض الأسئلة لنعرف من أين نبدأ", homework: "مساعدة في الواجبات", homeworkD: "ننجز تمرينك معا، لا مكانك", choose: "اختر أستاذك", newS: "حصة جديدة", photo: "📷 التقط صورة", manual: "اكتب التمرين", skip: "تخطي ⏭", mastery: "الإتقان", bravo: "أحسنت!", log: "سير الحصة" },
-  darija: { yourTurn: "دابا نتا!", hint: "شي تلميح", again: "شرح ليا بطريقة أخرى", ask: "سول شي سؤال", askPh: "السؤال ديالك…", idk: "ما عرفتش", end: "سالينا", start: "يالله نبداو", ok: "صافي", rem: "الباقي", mic: "هضر", listening: "كنسمع ليك…", lesson: "درس خصوصي", lessonD: "نتعلمو ونتدربو مع بعض", placement: "يالله نتعرفو", placementD: "شي أسئلة باش نعرفو منين نبداو", homework: "عاوني فالواجب", homeworkD: "نديرو التمرين مع بعض، ماشي بلاصتك", choose: "ختار الأستاذ ديالك", newS: "حصة جديدة", photo: "📷 صور التمرين", manual: "كتب التمرين", skip: "دوز ⏭", mastery: "الإتقان", bravo: "برافو!", log: "سير الحصة" },
+  fr: { yourTurn: "À toi !", hint: "Un indice", again: "Explique autrement", ask: "Poser une question", askPh: "Ta question…", idk: "Je ne sais pas", end: "Terminer", start: "Commencer la séance", ok: "Valider", rem: "reste", mic: "Parler", listening: "Je t'écoute…", lesson: "Cours particulier", lessonD: "On apprend et on s'entraîne ensemble", placement: "Découvrir mon niveau en maths", placementD: "Quelques questions pour savoir par où commencer. Tu peux dire « je ne sais pas ».", homework: "Aide aux devoirs", homeworkD: "On fait ton exercice ensemble, pas à ta place", choose: "Choisis ton professeur", newS: "Nouvelle séance", photo: "📷 Prendre en photo", manual: "Écrire l'exercice", skip: "Passer ⏭", mastery: "Maîtrise", bravo: "Bravo !", log: "Fil de la séance" },
+  ar: { yourTurn: "دورك!", hint: "تلميح", again: "اشرح بطريقة أخرى", ask: "اطرح سؤالا", askPh: "سؤالك…", idk: "لا أعرف", end: "إنهاء", start: "ابدأ الحصة", ok: "تأكيد", rem: "الباقي", mic: "تكلم", listening: "أنا أسمعك…", lesson: "درس خصوصي", lessonD: "نتعلم ونتدرب معا", placement: "اكتشف مستواي في الرياضيات", placementD: "بعض الأسئلة لنعرف من أين نبدأ. يمكنك أن تقول « لا أعرف ».", homework: "مساعدة في الواجبات", homeworkD: "ننجز تمرينك معا، لا مكانك", choose: "اختر أستاذك", newS: "حصة جديدة", photo: "📷 التقط صورة", manual: "اكتب التمرين", skip: "تخطي ⏭", mastery: "الإتقان", bravo: "أحسنت!", log: "سير الحصة" },
+  darija: { yourTurn: "دابا نتا!", hint: "شي تلميح", again: "شرح ليا بطريقة أخرى", ask: "سول شي سؤال", askPh: "السؤال ديالك…", idk: "ما عرفتش", end: "سالينا", start: "يالله نبداو", ok: "صافي", rem: "الباقي", mic: "هضر", listening: "كنسمع ليك…", lesson: "درس خصوصي", lessonD: "نتعلمو ونتدربو مع بعض", placement: "نكتاشف المستوى ديالي فالرياضيات", placementD: "شي أسئلة باش نعرفو منين نبداو. تقدر تقول « ما عرفتش ».", homework: "عاوني فالواجب", homeworkD: "نديرو التمرين مع بعض، ماشي بلاصتك", choose: "ختار الأستاذ ديالك", newS: "حصة جديدة", photo: "📷 صور التمرين", manual: "كتب التمرين", skip: "دوز ⏭", mastery: "الإتقان", bravo: "برافو!", log: "سير الحصة" },
 };
 type T = (typeof UI)["fr"];
 
@@ -93,7 +93,7 @@ export interface HomeSkill { id: string; title: { fr: string; ar: string }; grad
 export interface ChildHome { grade: number; lastSkill: string | null; mastered: number; total: number; skills?: HomeSkill[] }
 interface Bilan { total: number; correct: number; items: { id: string; title: string; level: string }[] }
 
-export function Classroom({ childId, childName, initialLang, initialMode, home }: { childId: string; childName: string; initialLang: Lang; initialMode: Mode; home: ChildHome }) {
+export function Classroom({ childId, childName, initialLang, initialMode, home, askGrade = false }: { childId: string; childName: string; initialLang: Lang; initialMode: Mode; home: ChildHome; askGrade?: boolean }) {
   const [lang, setLang] = useState<Lang>(initialLang);
   const [mode, setMode] = useState<Mode>(initialMode);
   const [teacher, setTeacher] = useState<TeacherId>("salma");
@@ -118,10 +118,11 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   const [cheer, setCheer] = useState(0);
   const [hw, setHw] = useState({ a: "", op: "+", b: "" });
   const [hwItems, setHwItems] = useState<{ text: string; operation: string; a: number; b: number }[]>([]);
-  const [view, setView] = useState<"home" | "choose" | "homework" | "levels">(initialMode === "homework" ? "homework" : "home");
+  const [view, setView] = useState<"home" | "choose" | "homework" | "levels" | "grade">(askGrade ? "grade" : initialMode === "homework" ? "homework" : "home");
   const [faceMode, setFaceMode] = useState<"photo" | "animated">("photo");
   const [bilan, setBilan] = useState<Bilan | null>(null);
   const [exCount, setExCount] = useState(0);
+  const lastExId = useRef<string | null>(null);
   const avatarRef = useRef<TalkingAvatarHandle>(null);
   const voice = useRef<TeacherVoice | null>(null);
   const gen = useRef(0);
@@ -141,7 +142,12 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   // Sur téléphone, un message d'erreur hors de l'écran donne l'impression que rien ne se passe.
   useEffect(() => { if (error) document.querySelector("[role=alert]")?.scrollIntoView({ block: "center", behavior: "smooth" }); }, [error]);
   // Quand c'est au tour de l'enfant, la zone de réponse est amenée à l'écran.
-  useEffect(() => { if (awaiting) document.querySelector(".answer-zone")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [awaiting]);
+  // Pendant une démonstration guidée (question + tableau), c'est le tableau qui doit rester visible.
+  useEffect(() => {
+    if (!awaiting) return;
+    const guided = subtitle?.kind === "hint" && !!subtitle.scene;
+    document.querySelector(guided ? ".board" : ".answer-zone")?.scrollIntoView({ block: guided ? "start" : "nearest", behavior: "smooth" });
+  }, [awaiting]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Interrompt le professeur : la voix s'arrête, le reste s'affiche immédiatement. */
   const interrupt = useCallback(() => { gen.current++; voice.current?.stop(); setTalking(false); }, []);
@@ -196,7 +202,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
       if (data.progress) setProgress(data.progress);
       setOptions(data.options ?? undefined);
       setPhase(data.phase === "ended" ? "ended" : "running");
-      if (data.messages.some((m: TutorMessage) => m.kind === "exercise")) setExCount((c) => c + 1);
+      // « Exercice n » n'avance qu'avec un nouvel exercice (pas pendant une correction ni une reprise).
+      if (data.exerciseId && data.exerciseId !== lastExId.current) { lastExId.current = data.exerciseId; setExCount((c) => c + 1); }
       if (data.phase === "ended") void loadBilan();
       setBusy(false);
       await play(data.messages, data.phase === "ended" ? null : data.exerciseKind);
@@ -217,7 +224,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
 
   const start = (skillId?: string) => {
     voice.current?.unlock();
-    setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0);
+    setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0); lastExId.current = null;
     void call(skillId ? { type: "start", skillId } : { type: "start" }, true);
   };
   const answer = (v: string) => { voice.current?.unlock(); interrupt(); setAwaiting(false); void call({ type: "message", text: v }); };
@@ -276,6 +283,26 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   const gradeTxt = lang === "fr" ? `${home.grade === 1 ? "1re" : `${home.grade}e`} année` : `السنة ${home.grade}`;
   const pct = home.total ? Math.round((100 * home.mastered) / home.total) : 0;
   const dirProps = { dir: rtl ? "rtl" : "ltr", lang: lang === "fr" ? "fr" : "ar" } as const;
+
+  /* ---------- Essai : « En quelle année es-tu ? » avant le 1er exercice ---------- */
+  if (phase === "idle" && view === "grade") {
+    return (
+      <div {...dirProps} className="grade-ask">
+        <h1>{L("En quelle année es-tu ?", "في أي سنة أنت؟", "فشمن عام نتا؟")}</h1>
+        <p className="page-sub">{L("Ton professeur prépare une séance adaptée à ta classe.", "يحضر أستاذك حصة تناسب قسمك.", "الأستاذ كيوجد ليك حصة على قد القسم ديالك.")}</p>
+        <form className="grade-grid" method="post" action="/api/demo/grade">
+          <input type="hidden" name="childId" value={childId} />
+          {[1, 2, 3, 4, 5, 6].map((g) => (
+            <button key={g} type="submit" name="grade" value={g} className="grade-btn" aria-label={lang === "fr" ? `${g === 1 ? "1re" : `${g}e`} année` : `السنة ${g}`}>
+              <span className="grade-num">{g}</span>
+              <span>{lang === "fr" ? `${g === 1 ? "1re" : `${g}e`} année` : `السنة ${g}`}</span>
+              <small>{g}AP</small>
+            </button>
+          ))}
+        </form>
+      </div>
+    );
+  }
 
   /* ---------- Choix du professeur ---------- */
   if (phase === "idle" && view === "choose") {
@@ -377,8 +404,9 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
           <div className="card ready-card">
             <div>
               <h2>{L("Prêt à apprendre ?", "مستعد للتعلم؟", "واجد تتعلم؟")}</h2>
-              <p className="muted">{home.lastSkill ? L(`Reprends ta dernière séance : ${home.lastSkill}`, `تابع حصتك الأخيرة: ${home.lastSkill}`, `كمل الحصة اللخرة: ${home.lastSkill}`) : L("Commence par faire connaissance avec ton professeur.", "ابدأ بالتعرف على أستاذك.", "بدا بالتعرف على الأستاذ ديالك.")}</p>
-              <button className="btn btn-gold btn-xl" onClick={() => launch(home.lastSkill ? "lesson" : "placement")} disabled={busy}>{home.lastSkill ? L("Continuer mon cours", "تابع درسي", "كمل الدرس ديالي") : L("Faisons connaissance", "لنتعارف", "يالله نتعرفو")} ▶</button>
+              <p className="muted">{home.lastSkill ? L(`Reprends ta dernière séance : ${home.lastSkill}`, `تابع حصتك الأخيرة: ${home.lastSkill}`, `كمل الحصة اللخرة: ${home.lastSkill}`) : L("Quelques questions pour savoir par où commencer : ce n'est pas une note.", "بعض الأسئلة لنعرف من أين نبدأ: ليس امتحانا.", "شي أسئلة باش نعرفو منين نبداو: ماشي نقطة.")}</p>
+              <button className="btn btn-gold btn-xl" onClick={() => launch(home.lastSkill ? "lesson" : "placement")} disabled={busy}>{home.lastSkill ? L("Continuer mon cours", "تابع درسي", "كمل الدرس ديالي") : L("Découvrir mon niveau en maths", "اكتشف مستواي في الرياضيات", "نكتاشف المستوى ديالي فالرياضيات")} ▶</button>
+              {!home.lastSkill && <p className="muted idk-note" style={{ marginTop: 8, fontSize: 14 }}>{L("Tu peux dire « je ne sais pas ».", "يمكنك أن تقول « لا أعرف ».", "تقدر تقول « ما عرفتش ».")}</p>}
               {busy && <p className="muted" role="status" style={{ marginTop: 10 }}>{L("Ton professeur arrive…", "أستاذك قادم…", "الأستاذ جاي…")}</p>}
               {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{error}</div>}
             </div>
@@ -394,7 +422,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
           </div>
         </div>
         <div className="mode-grid">
-          {([["lesson", "📚", t.lesson, t.lessonD], ["homework", "📝", t.homework, t.homeworkD], ["placement", "🧭", L("Évaluation", "التقييم"), L("Trouver ton point de départ", "اعرف من أين تبدأ", "عرف منين تبدا")]] as [Mode, string, string, string][]).map(([m, ic, h, d]) => (
+          {([["lesson", "📚", t.lesson, t.lessonD], ["homework", "📝", t.homework, t.homeworkD], ["placement", "🧭", t.placement, t.placementD]] as [Mode, string, string, string][]).map(([m, ic, h, d]) => (
             <div key={m} className="card mode-card2">
               <span className="mode-emoji" aria-hidden>{ic}</span>
               <h3>{h}</h3>
@@ -445,7 +473,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   }
 
   /* ---------- Salle de classe ---------- */
-  const title = progress ? (lang === "fr" ? progress.title.fr : progress.title.ar ?? progress.title.fr) : mode === "placement" ? L("Faisons connaissance", "لنتعارف") : L("Cours particulier", "درس خصوصي");
+  const title = progress ? (lang === "fr" ? progress.title.fr : progress.title.ar ?? progress.title.fr) : mode === "placement" ? L("Découvrir mon niveau en maths", "اكتشف مستواي في الرياضيات", "نكتاشف المستوى ديالي فالرياضيات") : L("Cours particulier", "درس خصوصي");
   const currentEx = [...history].reverse().find((m) => m.kind === "exercise");
   return (
     <div {...dirProps}>
@@ -489,7 +517,10 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
               <Whiteboard scene={scene} steps={steps} activeStep={activeStep} />
               {cheer > 0 && <div key={cheer} className="cheer" aria-hidden>✨ {t.bravo} ✨</div>}
             </div>
-            {currentEx && <p className="board-question" dir="auto"><MathText text={currentEx.text} /></p>}
+            {/* Démonstration guidée : la petite question en cours s'affiche sous le tableau. */}
+            {subtitle?.kind === "hint" && subtitle.scene
+              ? <p className="board-question guide-q" dir="auto" data-testid="guide-question">👉 <MathText text={subtitle.text} /></p>
+              : currentEx && <p className="board-question" dir="auto"><MathText text={currentEx.text} /></p>}
           </div>
 
           <div className={`answer-zone ${awaiting ? "your-turn" : ""}`}>

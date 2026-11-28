@@ -355,3 +355,16 @@ table.skills td, table.skills th { padding: 9px 6px; border-bottom: 1px solid va
 .lv { justify-self: start; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
 .lv-ok { background: #dff3ee; color: #087F78; } .lv-mid { background: #fff1d6; color: #8a5a00; } .lv-low { background: #fde4e1; color: #a1332a; } .lv-new { background: #eef1f5; color: #44576a; }
 @media (max-width: 560px) { .level-list { grid-template-columns: 1fr; } .level-item { padding: 12px; } }
+
+/* Essai : choix de l'année */
+.grade-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 18px; }
+.grade-btn { display: grid; justify-items: center; gap: 4px; padding: 22px 10px; border-radius: 20px; border: 2px solid #e6dfd2; background: #fff; color: var(--navy, #142C40); font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; box-shadow: 0 6px 18px rgba(20,44,64,.06); }
+.grade-btn:hover, .grade-btn:focus-visible { border-color: var(--teal, #087F78); }
+.grade-num { font-size: 42px; font-weight: 800; line-height: 1; color: var(--teal, #087F78); }
+.grade-btn small { color: #6b7a88; font-weight: 600; }
+@media (max-width: 560px) { .grade-grid { grid-template-columns: repeat(2, 1fr); gap: 10px; } .grade-btn { padding: 18px 8px; } .grade-num { font-size: 36px; } }
+
+/* Avant le chargement du JavaScript : boutons dépendants grisés (les formulaires natifs restent actifs). */
+body:not([data-ready]) main button:not([type="submit"]) { opacity: .55; pointer-events: none; transition: opacity .2s; }
+.board { scroll-margin-top: 96px; } .answer-zone { scroll-margin-bottom: 12px; }
+.guide-q { color: #8a4b00; background: #fff4df; border-radius: 12px; padding: 8px 12px; }

@@ -10,6 +10,7 @@ import "@fontsource/tajawal/700.css";
 import "@fontsource/tajawal/800.css";
 import "./globals.css";
 import { asLang, isRtl, LANG_COOKIE } from "@/lib/i18n";
+import { ReadyFlag } from "@/components/ui/ReadyFlag";
 
 export const metadata: Metadata = {
   title: "Ostad IA — professeur particulier pour le primaire",
@@ -23,7 +24,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const lang = asLang((await cookies()).get(LANG_COOKIE)?.value);
   return (
     <html lang={lang === "fr" ? "fr" : "ar"} dir={isRtl(lang) ? "rtl" : "ltr"} data-lang={lang}>
-      <body>{children}</body>
+      <body>{children}<ReadyFlag /></body>
     </html>
   );
 }

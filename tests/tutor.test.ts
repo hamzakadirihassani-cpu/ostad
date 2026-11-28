@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { MA_PRIMARY } from "@/curriculum/ma/program";
 import { createSession, tutorStep, type Session } from "@/engine/tutor";
 import { emptyState, type Model } from "@/engine/learner";
-import { independentSolve, type Answer } from "@/engine/exercises";
+import { exerciseFromData, independentSolve, type Answer } from "@/engine/exercises";
 
 const skills = MA_PRIMARY.skills;
 const t0 = new Date("2026-11-27T10:00:00Z");
@@ -16,6 +16,8 @@ const wrong = (s: Session) => {
   if (a.kind === "pick") return String(a.value + 1);
   return a.value === "<" ? ">" : "<";
 };
+/** Réponse juste à la petite question de la correction guidée en cours. */
+const micro = (s: Session) => String(s.exercise!.guide![s.guide!.step].answer);
 const all = (except: string[] = []): Model => Object.fromEntries(skills.filter((s) => !except.includes(s.id)).map((s) => [s.id, { ...emptyState(s.id), pKnown: 0.95, attempts: 4, source: "placement" as const, nextReview: "2099-01-01T00:00:00Z" }]));
 
 function run(session: Session, model: Model, policy: (s: Session) => string, steps: number, minuteStep = 0.2) {
@@ -27,7 +29,7 @@ function run(session: Session, model: Model, policy: (s: Session) => string, ste
     now = new Date(now.getTime() + minuteStep * 60000);
     // Une fois la solution affichée au tableau, l'enfant réécrit la bonne réponse (sinon on reste dessus).
     const solutionShown = !!s.retry && !!s.exercise && s.hintIndex >= s.exercise.hints.length;
-    r = tutorStep(s, m, { type: "answer", text: solutionShown ? right(s) : policy(s) }, skills, now);
+    r = tutorStep(s, m, { type: "answer", text: s.guide ? micro(s) : solutionShown ? right(s) : policy(s) }, skills, now);
     s = r.session; m = r.model; r.events.forEach((e) => events.push(JSON.stringify(e))); r.messages.forEach((x) => texts.push(x.text));
   }
   return { s, m, events, texts };
@@ -157,6 +159,35 @@ describe("séance de cours", () => {
   });
 });
 
+describe("correction guidée au tableau (multiplication posée)", () => {
+  it("96 × 4 : surligne 6, demande 6 × 4, écrit 4 et retient 2, puis 9 × 4 + 2, puis le résultat", () => {
+    const ex = exerciseFromData("ma.math.mul.by_1digit", "mul_1digit", 96, 4)!;
+    let s: Session = { ...createSession({ id: "g", childId: "c", mode: "lesson", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 1 }), skillId: ex.skillId, exercise: ex };
+    let r = tutorStep(s, {}, { type: "answer", text: "300" }, skills, t0);
+    expect(r.session.exercise!.id).toBe(ex.id);
+    const q = r.messages.at(-1)!;
+    expect(q.text).toBe("Combien font 6 × 4 ?");
+    expect(q.scene!.items[0]).toMatchObject({ type: "column", focus: 0 });
+    r = tutorStep(r.session, r.model, { type: "answer", text: "20" }, skills, t0); // petite question ratée
+    expect(r.messages.some((x) => /6 × 4 = 24/.test(x.text))).toBe(true);
+    expect(r.session.guide!.step).toBe(0);
+    r = tutorStep(r.session, r.model, { type: "answer", text: "24" }, skills, t0);
+    const written = r.messages.find((x) => /J'écris 4 sous les unités et je retiens 2/.test(x.text))!;
+    expect(written.scene!.items[0]).toMatchObject({ result: [4], carries: [null, 2] });
+    expect(r.messages.at(-1)!.text).toBe("Combien font 9 × 4 ?");
+    r = tutorStep(r.session, r.model, { type: "answer", text: "36" }, skills, t0);
+    expect(r.messages.at(-1)!.text).toBe("36 + la retenue 2, combien ?");
+    r = tutorStep(r.session, r.model, { type: "answer", text: "38" }, skills, t0);
+    expect(r.messages.at(-1)!.text).toMatch(/Lis le résultat .*96 × 4 \?/);
+    expect(r.messages.at(-1)!.scene!.items[0]).toMatchObject({ result: [4, 8, 3] });
+    expect(r.session.exercise!.id).toBe(ex.id); // toujours « Exercice 1 »
+    r = tutorStep(r.session, r.model, { type: "answer", text: "384" }, skills, t0);
+    expect(r.messages.some((x) => x.kind === "praise")).toBe(true);
+    expect(r.session.exercise!.id).not.toBe(ex.id);
+    s = r.session; expect(s.guide ?? null).toBeNull();
+  });
+});
+
 describe("évaluation initiale", () => {
   it("se termine, produit le bilan et un modèle", () => {
     const s = createSession({ id: "p", childId: "c", mode: "placement", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 4 });
@@ -178,8 +209,13 @@ describe("évaluation initiale", () => {
     expect(r.messages.some((x) => /Question suivante/.test(x.text))).toBe(false);
     expect(r.session.attempts).toHaveLength(1);
     expect(r.session.attempts[0].correct).toBe(false);
-    for (let i = 0; i < 4; i++) { r = tutorStep(r.session, r.model, { type: "answer", text: wrong(r.session) }, skills, t0); expect(r.session.exercise!.id).toBe(q1); }
-    expect(r.messages.some((x) => x.steps?.length)).toBe(true); // solution au tableau
+    let shown = false;
+    for (let i = 0; i < 12 && !shown; i++) {
+      r = tutorStep(r.session, r.model, { type: "answer", text: r.session.guide ? micro(r.session) : wrong(r.session) }, skills, t0);
+      expect(r.session.exercise!.id).toBe(q1);
+      shown = r.messages.some((x) => x.steps?.length) || (!r.session.guide && r.messages.some((x) => /Lis le résultat/.test(x.text)));
+    }
+    expect(shown).toBe(true); // solution au tableau (écrite ou guidée)
     r = tutorStep(r.session, r.model, { type: "hint" }, skills, t0);
     expect(r.session.exercise!.id).toBe(q1);
     r = tutorStep(r.session, r.model, { type: "answer", text: right(r.session) }, skills, t0);
@@ -194,7 +230,7 @@ describe("évaluation initiale", () => {
     let guard = 0;
     while (r.session.phase === "running" && guard++ < 80) {
       const before = r.session.exercise!.id;
-      r = tutorStep(r.session, r.model, { type: "answer", text: r.session.retry ? right(r.session) : wrong(r.session) }, skills, t0);
+      r = tutorStep(r.session, r.model, { type: "answer", text: r.session.guide ? micro(r.session) : r.session.retry ? right(r.session) : wrong(r.session) }, skills, t0);
       if (r.session.phase === "running" && r.session.retry) expect(r.session.exercise!.id).toBe(before);
     }
     expect(r.session.phase).toBe("ended");

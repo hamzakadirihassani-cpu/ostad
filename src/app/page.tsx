@@ -19,7 +19,6 @@ export default async function Home() {
           <h1 className="hero-title">{t.hero.t1} <em>{t.hero.t2}</em> {t.hero.t3}</h1>
           <p className="hero-sub">{t.hero.sub}</p>
           <form method="post" action="/api/demo" className="hero-cta">
-            <select name="grade" defaultValue="3" aria-label="Année du primaire">{[1, 2, 3, 4, 5, 6].map((g) => <option key={g} value={g}>{t.hero.grade(g)}</option>)}</select>
             <button type="submit" className="btn btn-gold btn-xl">{t.hero.cta} ▶</button>
           </form>
           <div className="checks"><span>{t.hero.free}</span><span>{t.hero.noSignup}</span><span>{t.hero.noAds}</span></div>

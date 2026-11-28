@@ -6,9 +6,9 @@ import { SiteHeader } from "@/components/ui/SiteHeader";
 import { childReport } from "@/lib/service";
 import { LANG_COOKIE } from "@/lib/i18n";
 
-export default async function ClassePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mode?: string }> }) {
+export default async function ClassePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ mode?: string; annee?: string }> }) {
   const { id } = await params;
-  const { mode } = await searchParams;
+  const { mode, annee } = await searchParams;
   const parentId = await currentParentId();
   if (!parentId) redirect("/");
   const child = await ownsChild(parentId, id);
@@ -27,7 +27,7 @@ export default async function ClassePage({ params, searchParams }: { params: Pro
   return (
     <main className="wrap">
       <SiteHeader section={lang === "fr" ? "Espace enfant" : "فضاء الطفل"} back={{ href: `/famille/${id}`, label: lang === "fr" ? "Parents" : "الآباء" }} />
-      <Classroom childId={id} childName={String(child.display_name)} initialLang={lang} initialMode={mode === "placement" ? "placement" : mode === "homework" ? "homework" : "lesson"} home={home} />
+      <Classroom childId={id} childName={String(child.display_name)} initialLang={lang} initialMode={mode === "placement" ? "placement" : mode === "homework" ? "homework" : "lesson"} home={home} askGrade={annee === "choisir"} />
     </main>
   );
 }

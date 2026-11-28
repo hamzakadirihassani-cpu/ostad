@@ -1,6 +1,10 @@
 /** Description déclarative du tableau blanc : rendue en SVG côté client, animée étape par étape. */
 export type SceneItem =
-  | { type: "column"; a: number; b: number; op: "+" | "−" | "×" }
+  /**
+   * Opération posée. Correction guidée : `focus` = colonne surlignée (0 = unités), `result` = chiffres
+   * déjà écrits sous la barre et `carries` = retenues au-dessus, tous deux indexés depuis les unités.
+   */
+  | { type: "column"; a: number; b: number; op: "+" | "−" | "×"; focus?: number; result?: (number | null)[]; carries?: (number | null)[] }
   | { type: "blocks"; value: number }
   | { type: "place_value"; value: number }
   | { type: "groups"; groups: number; size: number }

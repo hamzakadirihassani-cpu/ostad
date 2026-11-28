@@ -83,6 +83,13 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Espace enfant : « Leçons par niveau », onglets 1AP → 6AP (année de l'enfant ouverte), notions du programme par chapitre avec état réel (acquis / en cours / à revoir / à découvrir), bouton « Apprendre » qui lance le cours sur cette notion. 5AP et 6AP : aucune notion encore → message « bientôt », pas de faux bouton. Idée reprise de la page Wikiversité « Leçons par niveaux » (classement par niveau) ; contenu = programme marocain, aucun texte copié.
 - Unitaires **78/78** (+1 : leçon choisie). En ligne sur iPhone 13 (`tests/e2e/levels.mjs`) : 1AP 8, 2AP 2, 3AP 6, 4AP 1, 5AP 0, 6AP 0 leçons ; leçon choisie → cours démarré dessus ; 390 px sans débordement ; aucune erreur JS : **SUCCÈS**. E2E complet en ligne : **SUCCÈS**.
 
+## Retours d'essai : correction guidée, année, « Découvrir mon niveau » (2026-11-28)
+- **Correction guidée au tableau** (multiplication posée) : quand l'enfant bloque (réponse fausse, « je ne sais pas » ou « indice »), colonne surlignée, petite question (« Combien font 6 × 4 ? »), chiffre écrit + retenue placée en rouge, colonne suivante (« 36 + la retenue 2 »), puis « Lis le résultat au tableau ». Petite question ratée : réponse de l'étape montrée, l'enfant l'écrit. Chaque petite question est recalculée autrement (addition répétée) et le résultat écrit comparé au solveur indépendant dans `validateExercise` (78 000 exercices). « Exercice n » n'avance qu'avec un nouvel exercice.
+- **Essai sans compte** : « En quelle année es-tu ? » (6 gros boutons, formulaire natif) avant le 1er exercice ; liste déroulante retirée de l'accueil.
+- **« Découvrir mon niveau en maths »** remplace « Faisons connaissance », avec « Tu peux dire « je ne sais pas » ».
+- **Défaut trouvé** : un toucher avant le chargement du JavaScript était perdu sans rien afficher (cause possible des « rien ne se passe » sur téléphone lent). Corrigé : boutons grisés tant que la page n'est pas prête ; le choix de l'année marche même sans JavaScript.
+- Unitaires **79/79** (dont 96 × 4 guidé pas à pas). En ligne : E2E complet **SUCCÈS** ; `tests/e2e/guided.mjs` ordinateur + iPhone **SUCCÈS** ; leçons par niveau **SUCCÈS** ; voix iOS : 1 voix, 1re question en 1 s.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|
