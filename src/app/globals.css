@@ -339,3 +339,19 @@ table.skills td, table.skills th { padding: 9px 6px; border-bottom: 1px solid va
   .act { white-space: nowrap; flex: none; }
   .answer-title span { display: none; }
 }
+
+/* Leçons par niveau */
+.mode-grid { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.level-tabs { display: flex; gap: 8px; overflow-x: auto; padding: 4px 2px 10px; scrollbar-width: thin; }
+.level-tab { flex: 0 0 auto; min-width: 72px; display: grid; justify-items: center; gap: 2px; padding: 10px 14px; border-radius: 14px; border: 2px solid #e6dfd2; background: #fff; color: var(--navy, #142C40); font: inherit; font-weight: 800; font-size: 17px; cursor: pointer; }
+.level-tab.on { background: var(--navy, #142C40); color: #fff; border-color: var(--navy, #142C40); }
+.level-me { font-size: 11px; font-weight: 600; color: var(--gold, #FFB238); }
+.level-title { margin: 8px 0 4px; font-size: 20px; }
+.level-chapter h3 { margin: 18px 0 8px; font-size: 15px; text-transform: uppercase; letter-spacing: .04em; color: var(--teal, #087F78); }
+.level-list { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.level-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; }
+.level-item > div { display: grid; gap: 6px; min-width: 0; }
+.level-item .btn { flex: 0 0 auto; }
+.lv { justify-self: start; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; }
+.lv-ok { background: #dff3ee; color: #087F78; } .lv-mid { background: #fff1d6; color: #8a5a00; } .lv-low { background: #fde4e1; color: #a1332a; } .lv-new { background: #eef1f5; color: #44576a; }
+@media (max-width: 560px) { .level-list { grid-template-columns: 1fr; } .level-item { padding: 12px; } }

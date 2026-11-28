@@ -116,6 +116,16 @@ describe("séance de cours", () => {
     expect(events.some((e) => e.includes("gap_found"))).toBe(false);
   });
 
+  it("leçon choisie dans « Leçons par niveau » : le cours commence sur cette notion", () => {
+    const s = createSession({ id: "1", childId: "c", mode: "lesson", lang: "fr", grade: 1, maxMinutes: 30, now: t0, seed: 1 });
+    const r = tutorStep(s, {}, { type: "start", skillId: "ma.math.div.exact" }, skills, t0);
+    expect(r.session.skillId).toBe("ma.math.div.exact");
+    expect(r.session.exercise!.skillId).toBe("ma.math.div.exact");
+    expect(r.messages.some((x) => x.kind === "explain")).toBe(true);
+    const bad = tutorStep(s, {}, { type: "start", skillId: "inexistante" }, skills, t0);
+    expect(bad.session.skillId).not.toBe("inexistante"); // identifiant inconnu : parcours normal
+  });
+
   it("respecte la durée maximale fixée par les parents", () => {
     const s = createSession({ id: "1", childId: "c", mode: "lesson", lang: "fr", grade: 3, maxMinutes: 2, now: t0, seed: 2 });
     const { s: end, texts } = run(s, {}, right, 50, 0.5);

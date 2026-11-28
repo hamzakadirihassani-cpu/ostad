@@ -79,6 +79,10 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - **Cause réelle de « Faisons connaissance » bloqué** : plage horaire par défaut 08:00–20:00 (heure du Maroc, UTC+0 en ce moment d'après les données de fuseau 2026e) → refus avant 8 h, message affiché hors écran sur téléphone. Les tests E2E élargissaient toujours la plage et ne le voyaient pas. Corrigé : défaut 06:00–22:00 (migration unique des réglages jamais modifiés, choix des parents conservés — `tests/hours.test.ts`), message avec les horaires sous le bouton, défilement automatique ; l'E2E garde désormais les horaires par défaut en journée. Vérifié en ligne sur iPhone émulé (nouvel et ancien enfant) : séance démarrée.
 - **Réponse fausse = même question** (cours, évaluation, sondage des prérequis) jusqu'à la bonne réponse ; mesure sur la 1re réponse. Unitaires **77/77** (dont 4 nouveaux) ; E2E complet en ligne : **SUCCÈS** (« même question jusqu'à la bonne réponse », « après la correction, l'enfant doit écrire la bonne réponse »).
 
+## Leçons par niveau (2026-11-28)
+- Espace enfant : « Leçons par niveau », onglets 1AP → 6AP (année de l'enfant ouverte), notions du programme par chapitre avec état réel (acquis / en cours / à revoir / à découvrir), bouton « Apprendre » qui lance le cours sur cette notion. 5AP et 6AP : aucune notion encore → message « bientôt », pas de faux bouton. Idée reprise de la page Wikiversité « Leçons par niveaux » (classement par niveau) ; contenu = programme marocain, aucun texte copié.
+- Unitaires **78/78** (+1 : leçon choisie). En ligne sur iPhone 13 (`tests/e2e/levels.mjs`) : 1AP 8, 2AP 2, 3AP 6, 4AP 1, 5AP 0, 6AP 0 leçons ; leçon choisie → cours démarré dessus ; 390 px sans débordement ; aucune erreur JS : **SUCCÈS**. E2E complet en ligne : **SUCCÈS**.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

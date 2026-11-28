@@ -22,7 +22,8 @@ export default async function ClassePage({ params, searchParams }: { params: Pro
   const own = rep.bySkill.filter((k) => k.grade <= grade);
   const lastPracticed = (rep.sessions.find((s) => (s.summary as { practiced?: string[] } | null)?.practiced?.length)?.summary as { practiced?: string[] } | undefined)?.practiced?.at(-1);
   const last = lastPracticed ? rep.bySkill.find((k) => k.id === lastPracticed) : undefined;
-  const home = { grade, lastSkill: last ? (lang === "fr" ? last.title.fr : last.title.ar ?? last.title.fr) : null, mastered: own.filter((k) => k.level === "mastered").length, total: own.length };
+  const skills = rep.bySkill.map((k) => ({ id: k.id, title: { fr: k.title.fr, ar: k.title.ar ?? k.title.fr }, grade: k.grade, chapter: k.chapter, level: k.level }));
+  const home = { skills, grade, lastSkill: last ? (lang === "fr" ? last.title.fr : last.title.ar ?? last.title.fr) : null, mastered: own.filter((k) => k.level === "mastered").length, total: own.length };
   return (
     <main className="wrap">
       <SiteHeader section={lang === "fr" ? "Espace enfant" : "فضاء الطفل"} back={{ href: `/famille/${id}`, label: lang === "fr" ? "Parents" : "الآباء" }} />

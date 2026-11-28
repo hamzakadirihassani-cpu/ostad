@@ -15,7 +15,9 @@ export async function POST(req: Request) {
     return fail(`Ce n'est pas l'heure prévue par tes parents pour travailler (de ${s.allowedStart} à ${s.allowedEnd}). Demande-leur de changer l'horaire dans l'espace parents.`, 403);
   }
   const lang = (["fr", "ar", "darija"].includes(b.lang) ? b.lang : auth.child.lang) as Lang;
-  const action = b.action.type === "message" ? { type: "message" as const, text: String(b.action.text ?? "").slice(0, 500) } : { type: b.action.type };
+  const action = b.action.type === "message" ? { type: "message" as const, text: String(b.action.text ?? "").slice(0, 500) }
+    : b.action.type === "start" && typeof b.action.skillId === "string" ? { type: "start" as const, skillId: b.action.skillId.slice(0, 80) }
+    : { type: b.action.type };
   const out = await tutorTurn({ childId: auth.child.id, sessionId: b.sessionId, mode: ["lesson", "placement", "review"].includes(b.mode) ? b.mode : "lesson", lang, grade: auth.child.grade, action });
   return json(out);
 }

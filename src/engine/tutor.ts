@@ -66,7 +66,7 @@ export interface StepResult {
 }
 
 export type Action =
-  | { type: "start" }
+  | { type: "start"; skillId?: string }
   | { type: "answer"; text: string }
   | { type: "hint" }
   | { type: "explain_again" }
@@ -297,6 +297,13 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
   /* ----- cours / révision ----- */
   switch (action.type) {
     case "start": {
+      // Leçon choisie par l'enfant (page « Leçons par niveau ») ; sinon le parcours décide.
+      const chosen = action.skillId && byId.has(action.skillId) ? action.skillId : null;
+      if (chosen) {
+        out.push({ role: "tutor", text: `${t(PHRASES.hello, L)} ${skillTitle(byId.get(chosen)!, L)}.`, kind: "info" });
+        goToSkill(chosen);
+        break;
+      }
       const nextAct = pickNext(skills, m, now, s.grade);
       if (!nextAct) { say(PHRASES.done); return finish(s, m, out, events, byId, now); }
       out.push({ role: "tutor", text: `${t(PHRASES.hello, L)} ${skillTitle(byId.get(nextAct.skillId)!, L)}.`, kind: "info" });

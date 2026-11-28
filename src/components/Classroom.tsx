@@ -89,7 +89,8 @@ function AnswerPad({ kind, disabled, onSubmit, t, options }: { kind: Kind; disab
   );
 }
 
-export interface ChildHome { grade: number; lastSkill: string | null; mastered: number; total: number }
+export interface HomeSkill { id: string; title: { fr: string; ar: string }; grade: number; chapter: string; level: string }
+export interface ChildHome { grade: number; lastSkill: string | null; mastered: number; total: number; skills?: HomeSkill[] }
 interface Bilan { total: number; correct: number; items: { id: string; title: string; level: string }[] }
 
 export function Classroom({ childId, childName, initialLang, initialMode, home }: { childId: string; childName: string; initialLang: Lang; initialMode: Mode; home: ChildHome }) {
@@ -117,7 +118,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   const [cheer, setCheer] = useState(0);
   const [hw, setHw] = useState({ a: "", op: "+", b: "" });
   const [hwItems, setHwItems] = useState<{ text: string; operation: string; a: number; b: number }[]>([]);
-  const [view, setView] = useState<"home" | "choose" | "homework">(initialMode === "homework" ? "homework" : "home");
+  const [view, setView] = useState<"home" | "choose" | "homework" | "levels">(initialMode === "homework" ? "homework" : "home");
   const [faceMode, setFaceMode] = useState<"photo" | "animated">("photo");
   const [bilan, setBilan] = useState<Bilan | null>(null);
   const [exCount, setExCount] = useState(0);
@@ -214,10 +215,10 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
     } catch { setBilan(null); }
   }
 
-  const start = () => {
+  const start = (skillId?: string) => {
     voice.current?.unlock();
     setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0);
-    void call({ type: "start" }, true);
+    void call(skillId ? { type: "start", skillId } : { type: "start" }, true);
   };
   const answer = (v: string) => { voice.current?.unlock(); interrupt(); setAwaiting(false); void call({ type: "message", text: v }); };
   const action = (type: "hint" | "explain_again" | "end") => { voice.current?.unlock(); interrupt(); void call({ type }); };
@@ -264,7 +265,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
   const avatarState = talking ? "speaking" : busy ? "thinking" : (awaiting || listening || asking) ? "listening" : "idle";
   const pick = (k: TeacherId) => { interrupt(); setTeacher(k); try { localStorage.setItem("ostad.teacher", k); } catch {} };
   const toggleFace = () => { const n = faceMode === "photo" ? "animated" : "photo"; setFaceMode(n); try { localStorage.setItem("ostad.face", n); } catch {} };
-  const launch = (m: Mode) => { setMode(m); if (m === "homework") { setView("homework"); return; } modeRef.current = m; start(); };
+  const launch = (m: Mode, skillId?: string) => { setMode(m); if (m === "homework") { setView("homework"); return; } modeRef.current = m; start(skillId); };
+  const [levelTab, setLevelTab] = useState(Math.min(Math.max(home.grade, 1), 6));
   const L = (fr: string, ar: string, da?: string) => (lang === "fr" ? fr : lang === "darija" ? da ?? ar : ar);
   const status = !phase || phase !== "running" ? "" : talking ? L("Je t'explique…", "أشرح لك…", "كنشرح ليك…") : busy ? L("Je réfléchis…", "أفكر…", "كنفكر…") : listening ? L("Je t'écoute…", "أسمعك…", "كنسمع ليك…") : awaiting ? L("Je te laisse réfléchir…", "خذ وقتك للتفكير…", "خود وقتك تفكر…") : "";
 
@@ -291,6 +293,45 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
           ))}
         </div>
         <p className="foot-note">{L("Le choix du professeur conserve le même parcours pédagogique.", "اختيار الأستاذ لا يغير المسار التعليمي.")}</p>
+      </div>
+    );
+  }
+
+  /* ---------- Leçons par niveau (programme marocain, 1AP → 6AP) ---------- */
+  if (phase === "idle" && view === "levels") {
+    const list = (home.skills ?? []).filter((k) => k.grade === levelTab);
+    const chapters = [...new Set(list.map((k) => k.chapter))];
+    const badge = (lv: string) => lv === "mastered" ? ["lv-ok", L("Acquis ✓", "متقن ✓", "متقن ✓")] : lv === "fragile" ? ["lv-mid", L("En cours", "قيد التعلم", "كنتعلمو")] : lv === "gap" ? ["lv-low", L("À revoir", "للمراجعة", "خاصو مراجعة")] : ["lv-new", L("À découvrir", "جديد", "جديد")];
+    const gname = (g: number) => lang === "fr" ? `${g === 1 ? "1re" : `${g}e`} année (${g}AP)` : `السنة ${g} (${g}AP)`;
+    return (
+      <div {...dirProps}>
+        <h1>{L("Leçons par niveau", "الدروس حسب المستوى", "الدروس على حساب المستوى")}</h1>
+        <p className="page-sub">{L("Mathématiques — programme du primaire marocain. Choisis une leçon : ton professeur l'explique, puis vous vous entraînez ensemble.", "الرياضيات — برنامج التعليم الابتدائي المغربي. اختر درسا: يشرحه أستاذك ثم تتمرنان معا.", "الرياضيات — البرنامج ديال الابتدائي فالمغرب. ختار درس: الأستاذ كيشرحو وتتمرنو مع بعض.")}</p>
+        <div className="level-tabs" role="tablist" aria-label={L("Année", "السنة")}>
+          {[1, 2, 3, 4, 5, 6].map((g) => (
+            <button key={g} role="tab" aria-selected={levelTab === g} className={`level-tab ${levelTab === g ? "on" : ""}`} onClick={() => setLevelTab(g)}>
+              {g}AP{g === home.grade && <span className="level-me">{L("ton année", "سنتك", "عامك")}</span>}
+            </button>
+          ))}
+        </div>
+        <h2 className="level-title">{gname(levelTab)}</h2>
+        {list.length === 0 ? (
+          <div className="card"><p className="muted" style={{ margin: 0 }}>{L("Les leçons de cette année arrivent bientôt. En attendant, tu peux réviser les années précédentes.", "دروس هذه السنة قادمة قريبا. في انتظار ذلك يمكنك مراجعة السنوات السابقة.", "الدروس ديال هاد العام جايين قريب. دابا تقدر تراجع العوام اللي قبل.")}</p></div>
+        ) : chapters.map((ch) => (
+          <section key={ch} className="level-chapter">
+            <h3>{ch}</h3>
+            <div className="level-list">
+              {list.filter((k) => k.chapter === ch).map((k) => { const [cls, txt] = badge(k.level); return (
+                <div key={k.id} className="card level-item" data-testid="level-lesson">
+                  <div><strong>{lang === "fr" ? k.title.fr : k.title.ar}</strong><span className={`lv ${cls}`}>{txt}</span></div>
+                  <button className="btn btn-gold" disabled={busy} onClick={() => launch("lesson", k.id)}>{L("Apprendre", "تعلم", "تعلم")} ▶</button>
+                </div>
+              ); })}
+            </div>
+          </section>
+        ))}
+        <button className="btn btn-ghost" onClick={() => setView("home")} style={{ marginTop: 12 }}>← {L("Retour", "رجوع", "رجع")}</button>
+        {error && <div className="err" role="alert">{error}</div>}
       </div>
     );
   }
@@ -361,6 +402,12 @@ export function Classroom({ childId, childName, initialLang, initialMode, home }
               <button className="btn btn-teal" onClick={() => launch(m)} disabled={busy} aria-label={h}>{L("Commencer", "ابدأ", "بدا")}</button>
             </div>
           ))}
+          <div className="card mode-card2">
+            <span className="mode-emoji" aria-hidden>📖</span>
+            <h3>{L("Leçons par niveau", "الدروس حسب المستوى", "الدروس على حساب المستوى")}</h3>
+            <p className="muted">{L("Choisis toi-même ta leçon, de la 1re à la 6e année", "اختر درسك بنفسك، من السنة الأولى إلى السادسة", "ختار الدرس ديالك بوحدك، من اللولى حتى السادسة")}</p>
+            <button className="btn btn-teal" onClick={() => setView("levels")} disabled={busy} aria-label={L("Leçons par niveau", "الدروس حسب المستوى")}>{L("Voir les leçons", "عرض الدروس", "شوف الدروس")}</button>
+          </div>
         </div>
       </div>
     );
