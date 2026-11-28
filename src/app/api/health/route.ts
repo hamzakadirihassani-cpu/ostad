@@ -1,18 +1,34 @@
-/** Diagnostic d'exploitation : base de données, IA, voix. Ne révèle aucun secret. */
+/** Diagnostic d'exploitation : base de données, IA, voix. Ne révèle aucun secret (seulement la présence des variables). */
 import { databaseUrl, q } from "@/lib/db";
 import { isAiEnabled } from "@/lib/ai/client";
 import { ttsEnabled } from "@/lib/ai/tts";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+const within = <T,>(p: Promise<T>, ms: number, what: string) =>
+  Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new Error(`${what} : délai dépassé (${ms} ms)`)), ms))]);
+
+export async function GET(req: Request) {
   const url = databaseUrl();
-  let db: { ok: boolean; engine: string; error?: string };
-  try {
-    await q.get("SELECT 1 AS ok");
-    db = { ok: true, engine: url ? "postgresql" : "sqlite" };
-  } catch (e) {
-    db = { ok: false, engine: url ? "postgresql" : "aucune", error: String((e as Error).message).slice(0, 200) };
+  const env = ["NETLIFY", "NETLIFY_BLOBS_CONTEXT", "AWS_LAMBDA_FUNCTION_NAME", "SITE_ID", "DEPLOY_ID", "CONTEXT", "NETLIFY_PURGE_API_TOKEN"].filter((k) => process.env[k] !== undefined);
+  const steps: Record<string, unknown> = {};
+  if (new URL(req.url).searchParams.has("blobs")) {
+    try {
+      const t0 = Date.now();
+      const { getStore } = await import("@netlify/blobs");
+      const store = getStore({ name: "ostad-db", consistency: "strong" });
+      steps.store = "ok";
+      steps.meta = await within(store.getMetadata("db"), 6000, "getMetadata");
+      steps.metaMs = Date.now() - t0;
+    } catch (e) { steps.blobsError = String((e as Error).message).slice(0, 300); }
   }
-  return Response.json({ db, ai: isAiEnabled(), voice: ttsEnabled(), node: process.version }, { status: db.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
+  let db: { ok: boolean; engine: string; error?: string; ms?: number };
+  const t0 = Date.now();
+  try {
+    await within(q.get("SELECT 1 AS ok"), 8000, "base");
+    db = { ok: true, engine: url ? "postgresql" : "sqlite", ms: Date.now() - t0 };
+  } catch (e) {
+    db = { ok: false, engine: url ? "postgresql" : "sqlite/blobs", error: String((e as Error).message).slice(0, 300), ms: Date.now() - t0 };
+  }
+  return Response.json({ db, steps, env, ai: isAiEnabled(), voice: ttsEnabled(), node: process.version }, { status: db.ok ? 200 : 503, headers: { "Cache-Control": "no-store" } });
 }
