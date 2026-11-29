@@ -39,7 +39,7 @@
 - Restent hors périmètre sans accord/service : paiement, e-mail de réinitialisation, lèvres sur les personnages 3D.
 
 ## 2026-11-28 — Nouveau site Netlify
-- Refonte en ligne : https://oustadia-ma.netlify.app (nouveau compte Netlify ; l'ancien site oustadia.netlify.app reste sur l'ancienne version, crédits épuisés).
+- Refonte en ligne : https://oustadia.netlify.app (nouveau compte Netlify ; l'ancien site oustadia.netlify.app reste sur l'ancienne version, crédits épuisés).
 - Déploiement : `netlify build --offline` puis `netlify deploy --prod --no-build --dir .netlify/static` (publier `.netlify/static`, pas `.next`).
 - Protection « membres de l'équipe » désactivée pour rendre le site public.
 - Voix : une seule voix sur tout le cursus (verrouillée et mémorisée) ; son réparé sur téléphone. Voix neuronale Gemini réservée à un quota payant (`OSTAD_TTS_NEURAL=1`).
@@ -48,3 +48,6 @@
 - Correction guidée au tableau (multiplication posée), année demandée dans l'essai, « Découvrir mon niveau en maths ». À étendre : guidage pour l'addition/soustraction posées et la division.
 - Correction guidée étendue à l'addition, la soustraction et la division.
 - Voix naturelle Piper (français) dans le navigateur, gratuite ; fichiers recréés par `scripts/fetch-voice.sh` (non versionnés). Arabe/darija : voix du navigateur.
+
+## 2026-11-29 — Lien
+- Le site de l'ancien compte avait disparu (404 sur oustadia.netlify.app). Le site actuel a été renommé « oustadia » : https://oustadia.netlify.app ; https://oustadia-ma.netlify.app redirige (301) vers lui. E2E complet + voix naturelle sur le lien rétabli : SUCCÈS.
