@@ -109,6 +109,12 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Vérifié sur build de production local (CSP réelle) : `natural-voice.mjs` **SUCCÈS** (siwis chargé, séance entière en Piper), E2E complet **SUCCÈS**, unitaires **84/84**.
 - **Non déployé** : crédits Netlify gratuits du compte épuisés (déploiements bloqués jusqu'au 21/12/2026) ; le site en ligne garde la version précédente.
 
+## Voix premium gratuite de l'appareil prioritaire (2026-11-29)
+- Piper jugé encore trop synthétique par l'utilisateur. Priorité désormais : voix premium fournie par l'appareil / le navigateur (Microsoft « Online (Natural) » dans Edge, voix « -network » Google sur Android, Apple « Premium »), genre du professeur respecté ; sinon Piper ; sinon voix standard. Piper n'est pas téléchargé si une voix premium existe.
+- Défaut corrigé au passage : redirections construites depuis l'adresse d'écoute du serveur (0.0.0.0 en local) → construites depuis l'en-tête Host (`absUrl`).
+- Unitaires **87/87**. Build de production local : Edge simulé → Denise (Natural), 0 téléchargement ; ordinateur → Denise ; iPhone → voix de l'appareil ; E2E complet et voix Piper : **SUCCÈS**. Lien de test https://test-voix--oustadia.netlify.app : Edge simulé → Denise (Natural) **SUCCÈS**.
+- **Non vérifié** : rendu réel des voix premium (dépend de l'appareil ; pas de sortie audio ici).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

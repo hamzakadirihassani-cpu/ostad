@@ -12,7 +12,7 @@ import type { TutorMessage } from "@/engine/tutor";
 import { TalkingAvatar, type TalkingAvatarHandle, type TeacherId } from "./TalkingAvatar";
 import { Portrait3D } from "./Portrait3D";
 import { Whiteboard } from "./Whiteboard";
-import { TeacherVoice } from "@/lib/voice/teacherVoice";
+import { TeacherVoice, premiumVoice } from "@/lib/voice/teacherVoice";
 import { onPiperChange, piperCached, piperState, preparePiper, PIPER_SIZE_MB, type PiperState } from "@/lib/voice/piper";
 
 type Lang = "fr" | "ar" | "darija";
@@ -125,8 +125,18 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
     const off = onPiperChange(refresh); refresh();
     const conn = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection;
     const freeNet = conn?.type === "wifi" || conn?.type === "ethernet" || (!conn?.type && window.matchMedia?.("(pointer: fine)").matches);
-    void piperCached(teacher).then((cached) => { if (cached || (freeNet && !conn?.saveData)) preparePiper(teacher); });
-    return off;
+    // Voix premium gratuite de l'appareil (Edge « Natural », Android « network », Apple « Premium ») : prioritaire, rien à télécharger.
+    const synth = window.speechSynthesis;
+    const check = () => {
+      const p = synth ? premiumVoice(synth.getVoices(), "fr", teacher) : undefined;
+      setPremiumName(p ? p.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*French.*$/, "") : null);
+      return !!p;
+    };
+    const hasPremium = check();
+    synth?.addEventListener?.("voiceschanged", check);
+    // Les voix de l'appareil arrivent parfois en retard : on attend un peu avant de télécharger Piper.
+    if (!hasPremium) void Promise.all([piperCached(teacher), new Promise((r) => setTimeout(r, 1800))]).then(([cached]) => { if ((cached || (freeNet && !conn?.saveData)) && !check()) preparePiper(teacher); });
+    return () => { off(); synth?.removeEventListener?.("voiceschanged", check); };
   }, [teacher, lang]);
   const [view, setView] = useState<"home" | "choose" | "homework" | "levels" | "grade">(askGrade ? "grade" : initialMode === "homework" ? "homework" : "home");
   const [faceMode, setFaceMode] = useState<"photo" | "animated">("photo");
@@ -135,6 +145,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   // Voix naturelle (Piper, français) : téléchargée une fois. Automatique si déjà en cache, en Wi-Fi ou sur
   // ordinateur ; sinon l'enfant/parent choisit (pour ne pas consommer les données mobiles sans accord).
   const [piper, setPiper] = useState<PiperState>({ status: "idle", progress: 0 });
+  const [premiumName, setPremiumName] = useState<string | null>(null);
   const lastExId = useRef<string | null>(null);
   const avatarRef = useRef<TalkingAvatarHandle>(null);
   const voice = useRef<TeacherVoice | null>(null);
@@ -423,7 +434,10 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
               {!home.lastSkill && <p className="muted idk-note" style={{ marginTop: 8, fontSize: 14 }}>{L("Tu peux dire « je ne sais pas ».", "يمكنك أن تقول « لا أعرف ».", "تقدر تقول « ما عرفتش ».")}</p>}
               {busy && <p className="muted" role="status" style={{ marginTop: 10 }}>{L("Ton professeur arrive…", "أستاذك قادم…", "الأستاذ جاي…")}</p>}
               {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{error}</div>}
-              {lang === "fr" && piper.status !== "unsupported" && (
+              {lang === "fr" && premiumName && (
+                <p className="voice-status" data-testid="voice-status" data-state="premium">🎙️ {L(`Voix naturelle de l'appareil : ${premiumName} ✓`, "")}</p>
+              )}
+              {lang === "fr" && !premiumName && piper.status !== "unsupported" && (
                 <p className="voice-status" data-testid="voice-status" data-state={piper.status}>
                   {piper.status === "ready" ? <>🎙️ {L(`Voix naturelle de ${TEACHERS[teacher].label} prête ✓`, "")}</>
                     : piper.status === "loading" ? <>🎙️ {L(`Préparation de la voix naturelle… ${Math.round(piper.progress * 100)} %`, "")}<span className="voice-bar"><span style={{ width: `${Math.round(piper.progress * 100)}%` }} /></span></>

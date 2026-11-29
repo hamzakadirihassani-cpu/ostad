@@ -46,6 +46,16 @@ export function pickBrowserVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang
 }
 
 /** Voix verrouillée : celle déjà mémorisée si elle existe encore, sinon la meilleure. */
+/**
+ * Voix « premium » fournie gratuitement par l'appareil ou le navigateur, plus humaine que Piper :
+ * Microsoft « Online (Natural) » (Edge), voix réseau neuronales Google (Android), Apple « Premium ».
+ */
+export const PREMIUM_VOICE = /online \(natural\)|\(natural\)|natural|neural|premium|-network\b/i;
+export function premiumVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang, teacher: "amine" | "salma") {
+  const v = pickBrowserVoice(voices.filter((x) => PREMIUM_VOICE.test(x.name) || PREMIUM_VOICE.test(x.voiceURI)), lang, teacher);
+  return v && voiceGender(v.name) === (teacher === "salma" ? "f" : "m") ? v : undefined;
+}
+
 export function lockedVoice(voices: SpeechSynthesisVoice[], lang: VoiceLang, teacher: "amine" | "salma", storedURI: string | null) {
   const kept = storedURI ? voices.find((v) => v.voiceURI === storedURI && (voiceGender(v.name) ?? wanted(teacher)) === wanted(teacher)) : undefined;
   return kept ?? pickBrowserVoice(voices, lang, teacher);
@@ -79,11 +89,14 @@ export class TeacherVoice {
   private locked = new Map<string, SpeechSynthesisVoice | null>();
   /** Moteur de voix choisi pour la séance, par langue : il ne change jamais en cours de séance. */
   private engines = new Map<VoiceLang, Engine>();
+  private premium = new Map<string, SpeechSynthesisVoice>();
 
   constructor(private childId: string, private avatar: () => TalkingAvatarHandle | null) {}
 
+  private voices: SpeechSynthesisVoice[] = [];
   async init() {
     if (this.neural !== null) return;
+    try { if (typeof window !== "undefined" && window.speechSynthesis) this.voices = await loadVoices(window.speechSynthesis); } catch { /* pas de synthèse */ }
     try { this.neural = (await (await fetch("/api/tts")).json()).enabled === true; } catch { this.neural = false; }
   }
   /** À appeler lors d'un geste de l'utilisateur (autorisation audio du navigateur). */
@@ -123,7 +136,10 @@ export class TeacherVoice {
   engineFor(lang: VoiceLang, teacher: "amine" | "salma"): Engine {
     const cur = this.engines.get(lang);
     if (cur) return cur;
-    const e: Engine = this.neural ? "gemini" : lang === "fr" && piperState(teacher).status === "ready" ? "piper" : "browser";
+    // Gemini (payant, si activé) > voix premium de l'appareil (gratuite, la plus humaine) > Piper > voix standard.
+    const premium = premiumVoice(this.voices, lang, teacher);
+    const e: Engine = this.neural ? "gemini" : premium ? "browser" : lang === "fr" && piperState(teacher).status === "ready" ? "piper" : "browser";
+    if (premium) this.premium.set(`${teacher}_${lang}`, premium);
     this.engines.set(lang, e);
     return e;
   }
@@ -194,7 +210,7 @@ export class TeacherVoice {
   private async voiceFor(synth: SpeechSynthesis, lang: VoiceLang, teacher: "amine" | "salma") {
     const k = storeKey(lang, teacher);
     if (this.locked.has(k)) return this.locked.get(k) ?? null;
-    const v = lockedVoice(await loadVoices(synth), lang, teacher, readStore(k)) ?? null;
+    const v = this.premium.get(`${teacher}_${lang}`) ?? lockedVoice(await loadVoices(synth), lang, teacher, readStore(k)) ?? null;
     if (v) writeStore(k, v.voiceURI);
     this.locked.set(k, v);
     return v;

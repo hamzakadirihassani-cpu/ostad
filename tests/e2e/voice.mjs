@@ -4,12 +4,13 @@ const { chromium, devices } = require("playwright");
 // Usage : BASE=… node tests/e2e/voice.mjs desktop|ios|phone|blocked
 const B = process.env.BASE ?? "http://localhost:3000"; const MODE = process.argv[2] ?? "desktop";
 const b = await chromium.launch();
-const ctx = await b.newContext(MODE === "desktop" ? {} : { ...devices["iPhone 13"] });
+const ctx = await b.newContext(MODE === "desktop" || MODE === "edge" ? {} : { ...devices["iPhone 13"] });
 await ctx.addInitScript((mode) => {
   const mk = (name, lang) => ({ name, lang, voiceURI: name, default: false, localService: true });
   let voices = []; const listeners = [];
   // desktop : voix chargées en différé ; ios : liste type iPhone (Thomas en premier) ; phone/blocked : liste vide.
   if (mode === "desktop") setTimeout(() => { voices = [mk("Thomas", "fr-FR"), mk("Microsoft Henri Online (Natural)", "fr-FR"), mk("Google français", "fr-FR"), mk("Microsoft Denise Online (Natural)", "fr-FR")]; listeners.forEach((f) => f()); }, 400);
+  if (mode === "edge") voices = [mk("Microsoft Henri Online (Natural) - French (France)", "fr-FR"), mk("Microsoft Denise Online (Natural) - French (France)", "fr-FR"), mk("Microsoft Hortense - French (France)", "fr-FR")];
   if (mode === "ios" || mode === "iosstuck") voices = [mk("Thomas", "fr-FR"), mk("Amélie", "fr-CA"), mk("Audrey (Enhanced)", "fr-FR")];
   window.__spoken = []; window.__inGesture = false;
   addEventListener("pointerdown", () => { window.__inGesture = true; setTimeout(() => (window.__inGesture = false), 0); }, true);
@@ -28,7 +29,7 @@ await ctx.addInitScript((mode) => {
 }, MODE);
 const p = await ctx.newPage(); let ttsPosts = 0;
 p.setDefaultTimeout(40000);
-p.on("request", (r) => { if (r.url().endsWith("/api/tts") && r.method() === "POST") ttsPosts++; });
+let onnx = 0; p.on("request", (r) => { if (r.url().endsWith("/api/tts") && r.method() === "POST") ttsPosts++; if (r.url().endsWith(".onnx")) onnx++; });
 await p.goto(B + "/connexion?mode=signup");
 await p.fill("input[type=email]", `v${Date.now()}@example.com`); await p.fill("input[type=password]", "Motdepasse123");
 for (const cb of await p.locator("input[type=checkbox]").all()) await cb.check();
@@ -45,5 +46,5 @@ console.log(MODE, "| « Découvrir mon niveau » → première question en", Mat
 for (let i = 0; i < 3; i++) { await p.waitForFunction(() => /À toi/.test(document.querySelector("[data-testid=turn]")?.textContent ?? ""), null, { timeout: 60000 }); await p.getByRole("button", { name: /Je ne sais pas/ }).click(); await p.waitForTimeout(300); }
 const sp = await p.evaluate(() => window.__spoken);
 const real = sp.filter((x) => x.vol !== 0 && x.text !== "");
-console.log(MODE, "| hauteur Salma:", [...new Set(real.map((x) => x.pitch))].join(","), "| 1re parole pendant le geste (déblocage iOS):", sp[0]?.gesture, sp[0]?.vol === 0 ? "(silencieuse)" : "", "| phrases dites:", real.length, "| voix distinctes:", [...new Set(real.map((x) => x.voice))], "| voix neuronale appelée:", ttsPosts);
+console.log(MODE, "| hauteur Salma:", [...new Set(real.map((x) => x.pitch))].join(","), "| 1re parole pendant le geste (déblocage iOS):", sp[0]?.gesture, sp[0]?.vol === 0 ? "(silencieuse)" : "", "| phrases dites:", real.length, "| voix distinctes:", [...new Set(real.map((x) => x.voice))], "| voix neuronale appelée:", ttsPosts, "| modèles Piper téléchargés:", onnx);
 await b.close();

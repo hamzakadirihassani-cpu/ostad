@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { lockedVoice, pickBrowserVoice, voiceGender } from "@/lib/voice/teacherVoice";
+import { lockedVoice, pickBrowserVoice, premiumVoice, voiceGender } from "@/lib/voice/teacherVoice";
 
 const V = (name: string, lang: string) => ({ name, lang, voiceURI: name, default: false, localService: true }) as SpeechSynthesisVoice;
 const voices = [V("Thomas", "fr-FR"), V("Microsoft Denise Online (Natural)", "fr-FR"), V("Google français", "fr-FR"), V("Maged", "ar-SA")];
@@ -39,5 +39,20 @@ describe("genre de la voix", () => {
     expect(voiceGender("fr-fr-x-frd-network")).toBe("m");
     expect(voiceGender("Microsoft Denise Online (Natural) - French (France)")).toBe("f");
     expect(voiceGender("Google français")).toBe("f");
+  });
+});
+
+describe("voix premium de l'appareil (gratuite, prioritaire)", () => {
+  const list = [V("Microsoft Henri Online (Natural) - French (France)", "fr-FR"), V("Microsoft Denise Online (Natural) - French (France)", "fr-FR"), V("Thomas", "fr-FR"), V("Audrey", "fr-FR")];
+  it("Edge : Denise (Natural) pour Salma, Henri (Natural) pour Amine", () => {
+    expect(premiumVoice(list, "fr", "salma")?.name).toMatch(/Denise/);
+    expect(premiumVoice(list, "fr", "amine")?.name).toMatch(/Henri/);
+  });
+  it("Android : voix réseau neuronale reconnue ; jamais une voix d'homme pour Salma", () => {
+    expect(premiumVoice([V("fr-fr-x-frc-network", "fr-FR")], "fr", "salma")?.name).toBe("fr-fr-x-frc-network");
+    expect(premiumVoice([V("fr-fr-x-frd-network", "fr-FR")], "fr", "salma")).toBeUndefined();
+  });
+  it("pas de voix premium : rien (Piper prend le relais)", () => {
+    expect(premiumVoice([V("Thomas", "fr-FR"), V("Audrey", "fr-FR")], "fr", "salma")).toBeUndefined();
   });
 });

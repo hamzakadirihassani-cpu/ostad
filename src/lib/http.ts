@@ -26,3 +26,10 @@ export function rateLimit(key: string, max: number, windowMs: number): boolean {
   b.n++;
   return b.n <= max;
 }
+
+/** URL absolue de redirection, à partir de l'adresse réellement demandée (Host), pas de l'adresse d'écoute du serveur. */
+export function absUrl(req: Request, path: string): URL {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host");
+  const proto = req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "");
+  return new URL(path, host ? `${proto}://${host}` : req.url);
+}
