@@ -103,6 +103,12 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - En ligne : `tests/e2e/natural-voice.mjs` **SUCCÈS** (voix prête, séance entière en Piper, aucune erreur CSP) ; iPhone émulé : bouton → voix prête ✓ ; E2E complet, correction guidée, voix navigateur iOS : **SUCCÈS**. Unitaires **84/84**.
 - **Non vérifié** : écoute humaine (extraits WAV envoyés à l'utilisateur) ; vitesse sur un vrai téléphone ; arabe/darija (pas de voix Piper féminine en arabe → voix du navigateur).
 
+## Voix de Salma : siwis + lecture expressive (2026-11-29)
+- Choix de l'utilisateur après écoute de 5 voix gratuites : **Piper siwis** (CC BY 4.0) pour Salma. Version int8 écartée (fidélité 0,89–0,90) → modèle complet 63 Mo.
+- Lecture : une phrase à la fois (découpe aux . ! ? : ;), réglages par type (question plus lente, exclamation plus vive), silences trimés + vraies pauses (0,28–0,5 s), volume normalisé, fondus. Amine : mêmes réglages sur la voix « pierre » (à améliorer).
+- Vérifié sur build de production local (CSP réelle) : `natural-voice.mjs` **SUCCÈS** (siwis chargé, séance entière en Piper), E2E complet **SUCCÈS**, unitaires **84/84**.
+- **Non déployé** : crédits Netlify gratuits du compte épuisés (déploiements bloqués jusqu'au 21/12/2026) ; le site en ligne garde la version précédente.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

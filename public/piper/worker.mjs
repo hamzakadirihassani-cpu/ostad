@@ -1,18 +1,20 @@
-// Voix neuronale Piper (open source, MIT) exécutée dans le navigateur : aucun service externe.
-// Modèle fr_FR-upmc-medium (CC BY-SA 4.0) : voix « jessica » (Salma) et « pierre » (Amine).
+// Voix naturelle Piper (open source, MIT) exécutée dans le navigateur : aucun service externe.
+// Salma : modèle fr_FR-siwis-medium (CC BY 4.0). Amine : fr_FR-upmc-medium, voix « pierre » (CC BY-SA 4.0).
+// Lecture « humaine » : une phrase à la fois, réglages selon le type de phrase, vraies pauses, volume régulier.
 import * as ort from "./ort/ort.wasm.min.mjs";
 import { createPiperPhonemize } from "./phonemize.mjs";
 
 const BASE = new URL("./", import.meta.url).href;
-// Salma : modèle quantifié (22 Mo, fidèle à 0,99 pour cette voix) ; Amine : modèle complet (77 Mo).
-const MODELS = { jessica: BASE + "fr_FR-upmc-medium-int8.onnx", pierre: BASE + "fr_FR-upmc-medium.onnx" };
-const CONFIG = BASE + "fr_FR-upmc-medium.onnx.json";
-const CACHE = "ostad-piper-v1";
+const VOICES = {
+  salma: { model: BASE + "fr_FR-siwis-medium.onnx", config: BASE + "fr_FR-siwis-medium.onnx.json", sid: null },
+  amine: { model: BASE + "fr_FR-upmc-medium.onnx", config: BASE + "fr_FR-upmc-medium.onnx.json", sid: 1 },
+};
+const CACHE = "ostad-piper-v2";
 ort.env.wasm.wasmPaths = BASE + "ort/";
 ort.env.wasm.numThreads = 1;
+caches.delete("ostad-piper-v1").catch(() => {}); // ancienne voix : libère la place
 
-const sessions = {}, loading = {};
-let cfg = null;
+const sessions = {}, configs = {}, loading = {};
 
 async function fetchCached(url, onProgress) {
   let cache = null;
@@ -27,42 +29,74 @@ async function fetchCached(url, onProgress) {
   return await blob.arrayBuffer();
 }
 
-function load(speaker) {
-  loading[speaker] ??= (async () => {
-    cfg ??= await (await fetch(CONFIG)).json();
-    const buf = await fetchCached(MODELS[speaker], (loaded, total) => postMessage({ type: "progress", speaker, loaded, total }));
-    sessions[speaker] = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
-    postMessage({ type: "ready", speaker });
-  })().catch((e) => { loading[speaker] = null; postMessage({ type: "error", speaker, error: String(e?.message ?? e) }); throw e; });
-  return loading[speaker];
+function load(teacher) {
+  const v = VOICES[teacher];
+  loading[teacher] ??= (async () => {
+    configs[teacher] ??= await (await fetch(v.config)).json();
+    const buf = await fetchCached(v.model, (loaded, total) => postMessage({ type: "progress", speaker: teacher, loaded, total }));
+    sessions[teacher] = await ort.InferenceSession.create(buf, { executionProviders: ["wasm"] });
+    postMessage({ type: "ready", speaker: teacher });
+  })().catch((e) => { loading[teacher] = null; postMessage({ type: "error", speaker: teacher, error: String(e?.message ?? e) }); throw e; });
+  return loading[teacher];
 }
 
-function phonemize(text) {
+function phonemize(text, voice) {
   return new Promise((resolve, reject) => {
     createPiperPhonemize({
       print: (line) => { try { resolve(JSON.parse(line).phoneme_ids); } catch (e) { reject(e); } },
       printErr: () => {},
       locateFile: (f) => BASE + (f.endsWith(".wasm") ? "piper_phonemize.wasm" : f.endsWith(".data") ? "piper_phonemize.data" : f),
-    }).then((m) => m.callMain(["-l", cfg.espeak.voice, "--input", JSON.stringify([{ text }]), "--espeak_data", "/espeak-ng-data"])).catch(reject);
+    }).then((m) => m.callMain(["-l", voice, "--input", JSON.stringify([{ text }]), "--espeak_data", "/espeak-ng-data"])).catch(reject);
   });
 }
 
-async function synth(text, speaker) {
-  await load(speaker);
-  const session = sessions[speaker];
-  const ids = await phonemize(text);
-  const sid = cfg.speaker_id_map?.[speaker] ?? 0;
-  const { noise_scale, length_scale, noise_w } = cfg.inference;
-  const out = await session.run({
-    input: new ort.Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
-    input_lengths: new ort.Tensor("int64", BigInt64Array.from([BigInt(ids.length)]), [1]),
-    scales: new ort.Tensor("float32", Float32Array.from([noise_scale, length_scale * 1.05, noise_w]), [3]),
-    sid: new ort.Tensor("int64", BigInt64Array.from([BigInt(sid)]), [1]),
-  });
-  return { pcm: out.output.data, rate: cfg.audio.sample_rate };
+/** Découpe en phrases (et en propositions longues après « : » / « ; »), ponctuation conservée. */
+export function sentences(text) {
+  const out = (text.match(/[^.!?:;]+(?:[.!?:;]+|$)/g) ?? [text]).map((s) => s.trim()).filter(Boolean);
+  return out.length ? out : [text];
+}
+/** Réglages par type de phrase : questions posées plus lentement, exclamations plus vivantes. */
+function style(s) {
+  if (/\?$/.test(s)) return { ns: 0.7, ls: 1.12, nw: 0.85, pause: 0.5 };
+  if (/!$/.test(s)) return { ns: 0.78, ls: 1.02, nw: 0.9, pause: 0.38 };
+  if (/[:;]$/.test(s)) return { ns: 0.667, ls: 1.08, nw: 0.8, pause: 0.28 };
+  return { ns: 0.667, ls: 1.08, nw: 0.8, pause: 0.38 };
+}
+function trim(a, rate) {
+  const th = 0.012, keep = Math.round(rate * 0.035);
+  let s = 0, e = a.length - 1;
+  while (s < a.length && Math.abs(a[s]) < th) s++;
+  while (e > s && Math.abs(a[e]) < th) e--;
+  return a.subarray(Math.max(0, s - keep), Math.min(a.length, e + keep));
 }
 
-// Une seule inférence à la fois (même session ONNX) : les phrases préchargées passent en file.
+async function synth(text, teacher) {
+  await load(teacher);
+  const v = VOICES[teacher], cfg = configs[teacher], session = sessions[teacher], rate = cfg.audio.sample_rate;
+  const parts = [];
+  const list = sentences(text);
+  for (const [i, s] of list.entries()) {
+    const st = style(s);
+    const ids = await phonemize(s, cfg.espeak.voice);
+    const feeds = {
+      input: new ort.Tensor("int64", BigInt64Array.from(ids.map(BigInt)), [1, ids.length]),
+      input_lengths: new ort.Tensor("int64", BigInt64Array.from([BigInt(ids.length)]), [1]),
+      scales: new ort.Tensor("float32", Float32Array.from([st.ns, st.ls, st.nw]), [3]),
+    };
+    if (v.sid !== null) feeds.sid = new ort.Tensor("int64", BigInt64Array.from([BigInt(v.sid)]), [1]);
+    const out = await session.run(feeds);
+    parts.push(trim(out.output.data, rate));
+    if (i < list.length - 1) parts.push(new Float32Array(Math.round(rate * st.pause)));
+  }
+  const n = parts.reduce((x, p) => x + p.length, 0), pcm = new Float32Array(n);
+  let o = 0; for (const p of parts) { pcm.set(p, o); o += p.length; }
+  let peak = 0; for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(pcm[i]));
+  const g = 0.85 / (peak || 1), fade = Math.min(n >> 1, Math.round(rate * 0.012));
+  for (let i = 0; i < n; i++) pcm[i] *= g * (i < fade ? i / fade : i > n - fade ? (n - i) / fade : 1);
+  return { pcm, rate };
+}
+
+// Une seule inférence à la fois : les phrases préchargées passent en file.
 let chain = Promise.resolve();
 self.onmessage = async (e) => {
   const { id, type, text, speaker } = e.data;

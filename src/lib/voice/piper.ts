@@ -2,12 +2,12 @@
 /**
  * Voix naturelle Piper (open source) calculée dans le navigateur, sans service externe ni coût.
  * Fichiers servis par le site (`public/piper/`), téléchargés une fois puis gardés en cache.
- * Français uniquement : Salma = voix « jessica », Amine = voix « pierre » (modèle upmc, CC BY-SA 4.0).
+ * Français uniquement : Salma = modèle « siwis » (CC BY 4.0), Amine = voix « pierre » du modèle upmc (CC BY-SA 4.0).
  */
 export type PiperState = { status: "idle" | "loading" | "ready" | "error" | "unsupported"; progress: number; error?: string };
 type Teacher = "salma" | "amine";
-const SPEAKER: Record<Teacher, string> = { salma: "jessica", amine: "pierre" };
-export const PIPER_SIZE_MB: Record<Teacher, number> = { salma: 52, amine: 106 }; // modèle + phonétiseur + moteur
+const SPEAKER: Record<Teacher, string> = { salma: "salma", amine: "amine" };
+export const PIPER_SIZE_MB: Record<Teacher, number> = { salma: 93, amine: 106 }; // modèle + phonétiseur + moteur
 
 let worker: Worker | null = null;
 let seq = 0;
@@ -59,7 +59,7 @@ export function preparePiper(t: Teacher) {
 /** Le modèle est-il déjà dans le cache du navigateur (téléchargé lors d'une visite précédente) ? */
 export async function piperCached(t: Teacher) {
   if (!piperSupported()) return false;
-  try { const c = await caches.open("ostad-piper-v1"); return !!(await c.match(new URL(t === "salma" ? "/piper/fr_FR-upmc-medium-int8.onnx" : "/piper/fr_FR-upmc-medium.onnx", location.href).href)); } catch { return false; }
+  try { const c = await caches.open("ostad-piper-v2"); return !!(await c.match(new URL(t === "salma" ? "/piper/fr_FR-siwis-medium.onnx" : "/piper/fr_FR-upmc-medium.onnx", location.href).href)); } catch { return false; }
 }
 
 /** Lecture à voix haute des écritures mathématiques (espeak lit mal « × », « ÷ », « − »). */

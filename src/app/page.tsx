@@ -71,7 +71,7 @@ export default async function Home() {
         </div>
       </section>
       <p className="foot-note">© Ostad IA · <Link href="/confidentialite">Confidentialité</Link> · <Link href="/abonnements">{t.nav.plans}</Link></p>
-      <p className="foot-note">Voix naturelle : Piper (MIT) ; voix « upmc » (Jessica, Pierre) sous licence CC BY-SA 4.0, données MaryTTS/UPMC ; version réduite (quantifiée) pour Prof. Salma.</p>
+      <p className="foot-note">Voix naturelle : Piper (MIT) ; Prof. Salma : voix « siwis » (CC BY 4.0, SIWIS, Université d&apos;Édimbourg) ; Prof. Amine : voix « upmc » Pierre (CC BY-SA 4.0, MaryTTS/UPMC).</p>
     </main>
   );
 }
