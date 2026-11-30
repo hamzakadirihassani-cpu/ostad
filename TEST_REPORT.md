@@ -122,6 +122,11 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Régression français : unitaires **87/87**, E2E complet, leçons par niveau, correction guidée : **SUCCÈS** (build de production local).
 - **Limite** : les étiquettes « Prof. Salma / Prof. Amine » incrustées dans les images des personnages restent en lettres latines (images à refaire). Voix en arabe : voix arabe de l'appareil (pas de voix Piper féminine en arabe).
 
+## Voix arabe de Prof. Amine (2026-11-30)
+- Aucune voix arabe masculine libre utilisable : Piper « kareem » écarté (aucune licence trouvée pour ses enregistrements → droits réservés par défaut).
+- Amine en arabe/darija utilise la voix d'homme de l'appareil (Edge : « Jamal » marocain / « Hamed » Natural ; iPhone : Maged ; Android : voix réseau masculine). Sinon, message clair dans l'espace enfant (ouvrir dans Microsoft Edge, ou choisir Prof. Salma) — jamais une voix de femme choisie pour Amine.
+- Unitaires **89/89** ; `tests/e2e/arabic-voice.mjs` : Edge → Jamal pour toutes les phrases **SUCCÈS** ; appareil sans voix d'homme → message affiché **SUCCÈS** ; audit arabe 0 texte français ; E2E français **SUCCÈS**.
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

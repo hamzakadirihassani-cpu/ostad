@@ -12,7 +12,7 @@ import type { TutorMessage } from "@/engine/tutor";
 import { TalkingAvatar, type TalkingAvatarHandle, type TeacherId } from "./TalkingAvatar";
 import { Portrait3D } from "./Portrait3D";
 import { Whiteboard } from "./Whiteboard";
-import { TeacherVoice, premiumVoice } from "@/lib/voice/teacherVoice";
+import { TeacherVoice, pickBrowserVoice, premiumVoice } from "@/lib/voice/teacherVoice";
 import { trError } from "@/lib/i18n";
 import { onPiperChange, piperCached, piperState, preparePiper, PIPER_SIZE_MB, type PiperState } from "@/lib/voice/piper";
 
@@ -121,22 +121,25 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   const [hw, setHw] = useState({ a: "", op: "+", b: "" });
   const [hwItems, setHwItems] = useState<{ text: string; operation: string; a: number; b: number }[]>([]);
   useEffect(() => {
-    if (lang !== "fr") return;
+    const fr = lang === "fr";
     const refresh = () => setPiper(piperState(teacher));
-    const off = onPiperChange(refresh); refresh();
+    const off = fr ? onPiperChange(refresh) : () => {};
+    if (fr) refresh();
     const conn = (navigator as unknown as { connection?: { type?: string; saveData?: boolean } }).connection;
     const freeNet = conn?.type === "wifi" || conn?.type === "ethernet" || (!conn?.type && window.matchMedia?.("(pointer: fine)").matches);
     // Voix premium gratuite de l'appareil (Edge « Natural », Android « network », Apple « Premium ») : prioritaire, rien à télécharger.
     const synth = window.speechSynthesis;
     const check = () => {
-      const p = synth ? premiumVoice(synth.getVoices(), "fr", teacher) : undefined;
-      setPremiumName(p ? p.name.replace(/^Microsoft\s+/, "").replace(/\s*-\s*French.*$/, "") : null);
+      const voices = synth ? synth.getVoices() : [];
+      const p = premiumVoice(voices, lang, teacher);
+      setPremiumName(p ? p.name.replace(/^Microsoft\s+/, "").replace(/\s*Online.*$|\s*-\s*(French|Arabic).*$/, "") : null);
+      setNoVoice(!fr && voices.length > 0 && !pickBrowserVoice(voices, lang, teacher));
       return !!p;
     };
     const hasPremium = check();
     synth?.addEventListener?.("voiceschanged", check);
     // Les voix de l'appareil arrivent parfois en retard : on attend un peu avant de télécharger Piper.
-    if (!hasPremium) void Promise.all([piperCached(teacher), new Promise((r) => setTimeout(r, 1800))]).then(([cached]) => { if ((cached || (freeNet && !conn?.saveData)) && !check()) preparePiper(teacher); });
+    if (fr && !hasPremium) void Promise.all([piperCached(teacher), new Promise((r) => setTimeout(r, 1800))]).then(([cached]) => { if ((cached || (freeNet && !conn?.saveData)) && !check()) preparePiper(teacher); });
     return () => { off(); synth?.removeEventListener?.("voiceschanged", check); };
   }, [teacher, lang]);
   const [view, setView] = useState<"home" | "choose" | "homework" | "levels" | "grade">(askGrade ? "grade" : initialMode === "homework" ? "homework" : "home");
@@ -147,6 +150,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   // ordinateur ; sinon l'enfant/parent choisit (pour ne pas consommer les données mobiles sans accord).
   const [piper, setPiper] = useState<PiperState>({ status: "idle", progress: 0 });
   const [premiumName, setPremiumName] = useState<string | null>(null);
+  // Arabe / darija : l'appareil a-t-il une voix du bon genre pour ce professeur ? (sinon : explication)
+  const [noVoice, setNoVoice] = useState(false);
   const lastExId = useRef<string | null>(null);
   const avatarRef = useRef<TalkingAvatarHandle>(null);
   const voice = useRef<TeacherVoice | null>(null);
@@ -436,6 +441,16 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
               {!home.lastSkill && <p className="muted idk-note" style={{ marginTop: 8, fontSize: 14 }}>{L("Tu peux dire « je ne sais pas ».", "يمكنك أن تقول « لا أعرف ».", "تقدر تقول « ما عرفتش ».")}</p>}
               {busy && <p className="muted" role="status" style={{ marginTop: 10 }}>{L("Ton professeur arrive…", "أستاذك قادم…", "الأستاذ جاي…")}</p>}
               {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{trError(error, lang)}</div>}
+              {lang !== "fr" && !premiumName && noVoice && (
+                <p className="voice-status" data-testid="voice-status" data-state="no-voice">
+                  🎙️ {teacher === "amine"
+                    ? L("", "لا يتوفر على هذا الجهاز صوت عربي لرجل، لذلك قد يبدو صوت الأستاذ أمين غير مناسب. للحصول على صوت رجالي طبيعي: افتح المنصة في متصفح Microsoft Edge (صوت « جمال » المغربي)، أو اختر الأستاذة سلمى.", "ما كاينش فهاد الجهاز صوت عربي ديال الراجل، داكشي علاش صوت الأستاذ أمين يقدر يبان ماشي مناسب. باش يكون عندك صوت راجل طبيعي: حل المنصة ف Microsoft Edge (صوت « جمال » المغربي)، ولا ختار الأستاذة سلمى.")
+                    : L("", "لا يتوفر على هذا الجهاز صوت عربي لامرأة. للحصول على صوت طبيعي: افتح المنصة في متصفح Microsoft Edge (صوت « منى » المغربي).", "ما كاينش فهاد الجهاز صوت عربي ديال المرا. باش يكون صوت طبيعي: حل المنصة ف Microsoft Edge (صوت « منى » المغربي).")}
+                </p>
+              )}
+              {lang !== "fr" && premiumName && (
+                <p className="voice-status" data-testid="voice-status" data-state="premium">🎙️ {L("", `صوت طبيعي من الجهاز: ${premiumName} ✓`, `صوت طبيعي من الجهاز: ${premiumName} ✓`)}</p>
+              )}
               {lang === "fr" && premiumName && (
                 <p className="voice-status" data-testid="voice-status" data-state="premium">🎙️ {L(`Voix naturelle de l'appareil : ${premiumName} ✓`, `صوت طبيعي من الجهاز: ${premiumName} ✓`)}</p>
               )}

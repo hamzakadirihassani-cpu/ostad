@@ -56,3 +56,16 @@ describe("voix premium de l'appareil (gratuite, prioritaire)", () => {
     expect(premiumVoice([V("Thomas", "fr-FR"), V("Audrey", "fr-FR")], "fr", "salma")).toBeUndefined();
   });
 });
+
+describe("voix arabes (Amine = homme, Salma = femme)", () => {
+  const ar = [V("Microsoft Mouna Online (Natural) - Arabic (Morocco)", "ar-MA"), V("Microsoft Jamal Online (Natural) - Arabic (Morocco)", "ar-MA"), V("Microsoft Hamed Online (Natural) - Arabic (Saudi Arabia)", "ar-SA")];
+  it("Edge : Jamal/Hamed pour Amine, Mouna pour Salma ; darija = voix marocaine", () => {
+    expect(premiumVoice(ar, "ar", "amine")?.name).toMatch(/Jamal|Hamed/);
+    expect(premiumVoice(ar, "darija", "amine")?.name).toMatch(/Jamal/);
+    expect(premiumVoice(ar, "darija", "salma")?.name).toMatch(/Mouna/);
+  });
+  it("seulement une voix arabe féminine : rien pour Amine (l'enfant est prévenu)", () => {
+    expect(pickBrowserVoice([V("Laila", "ar-SA")], "ar", "amine")).toBeUndefined();
+    expect(pickBrowserVoice([V("Maged", "ar-SA")], "ar", "amine")?.name).toBe("Maged");
+  });
+});
