@@ -29,7 +29,7 @@ export async function GET(req: Request) {
       errors: await q.all("SELECT task, outcome, COUNT(*) AS n FROM ai_usage WHERE outcome <> 'ok' GROUP BY task, outcome ORDER BY n DESC LIMIT 20"),
     },
     alerts: await n("SELECT COUNT(*) AS n FROM alerts WHERE acknowledged = 0"),
-    programme: MA_PRIMARY.skills.map((s) => ({ id: s.id, grade: s.grade, chapter: s.chapter, title: s.title.fr, verification: s.verification, generator: s.generator, prerequisites: s.prerequisites.length })),
+    programme: MA_PRIMARY.skills.map((s) => ({ id: s.id, grade: s.grade, chapter: s.chapter, title: s.title.fr, titleAr: s.title.ar ?? s.title.fr, verification: s.verification, generator: s.generator, prerequisites: s.prerequisites.length })),
     sources: MA_PRIMARY.sources.map((s) => ({ id: s.id, title: s.title, publisher: s.publisher, url: s.url ?? null })),
     generators: GENERATOR_IDS,
     teachers: { provider, chatModel: provider ? modelFor("free_question", provider) : null, visionModel: provider ? modelFor("homework_vision", provider) : null, voice: ttsEnabled() ? { model: TTS_MODEL, voices: VOICES } : null },

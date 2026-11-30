@@ -13,6 +13,7 @@ import { TalkingAvatar, type TalkingAvatarHandle, type TeacherId } from "./Talki
 import { Portrait3D } from "./Portrait3D";
 import { Whiteboard } from "./Whiteboard";
 import { TeacherVoice, premiumVoice } from "@/lib/voice/teacherVoice";
+import { trError } from "@/lib/i18n";
 import { onPiperChange, piperCached, piperState, preparePiper, PIPER_SIZE_MB, type PiperState } from "@/lib/voice/piper";
 
 type Lang = "fr" | "ar" | "darija";
@@ -20,12 +21,12 @@ type Mode = "lesson" | "placement" | "homework";
 type Kind = "integer" | "qr" | "fraction" | "choice" | "pick" | null;
 interface Progress { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }
 
-const TEACHERS: Record<TeacherId, { label: string }> = { salma: { label: "Prof. Salma" }, amine: { label: "Prof. Amine" } };
+const TEACHERS: Record<TeacherId, { label: string; ar: string }> = { salma: { label: "Prof. Salma", ar: "الأستاذة سلمى" }, amine: { label: "Prof. Amine", ar: "الأستاذ أمين" } };
 const VOICE_LANG: Record<Lang, string> = { fr: "fr-FR", ar: "ar-MA", darija: "ar-MA" };
 const UI = {
-  fr: { yourTurn: "À toi !", hint: "Un indice", again: "Explique autrement", ask: "Poser une question", askPh: "Ta question…", idk: "Je ne sais pas", end: "Terminer", start: "Commencer la séance", ok: "Valider", rem: "reste", mic: "Parler", listening: "Je t'écoute…", lesson: "Cours particulier", lessonD: "On apprend et on s'entraîne ensemble", placement: "Découvrir mon niveau en maths", placementD: "Quelques questions pour savoir par où commencer. Tu peux dire « je ne sais pas ».", homework: "Aide aux devoirs", homeworkD: "On fait ton exercice ensemble, pas à ta place", choose: "Choisis ton professeur", newS: "Nouvelle séance", photo: "📷 Prendre en photo", manual: "Écrire l'exercice", skip: "Passer ⏭", mastery: "Maîtrise", bravo: "Bravo !", log: "Fil de la séance" },
-  ar: { yourTurn: "دورك!", hint: "تلميح", again: "اشرح بطريقة أخرى", ask: "اطرح سؤالا", askPh: "سؤالك…", idk: "لا أعرف", end: "إنهاء", start: "ابدأ الحصة", ok: "تأكيد", rem: "الباقي", mic: "تكلم", listening: "أنا أسمعك…", lesson: "درس خصوصي", lessonD: "نتعلم ونتدرب معا", placement: "اكتشف مستواي في الرياضيات", placementD: "بعض الأسئلة لنعرف من أين نبدأ. يمكنك أن تقول « لا أعرف ».", homework: "مساعدة في الواجبات", homeworkD: "ننجز تمرينك معا، لا مكانك", choose: "اختر أستاذك", newS: "حصة جديدة", photo: "📷 التقط صورة", manual: "اكتب التمرين", skip: "تخطي ⏭", mastery: "الإتقان", bravo: "أحسنت!", log: "سير الحصة" },
-  darija: { yourTurn: "دابا نتا!", hint: "شي تلميح", again: "شرح ليا بطريقة أخرى", ask: "سول شي سؤال", askPh: "السؤال ديالك…", idk: "ما عرفتش", end: "سالينا", start: "يالله نبداو", ok: "صافي", rem: "الباقي", mic: "هضر", listening: "كنسمع ليك…", lesson: "درس خصوصي", lessonD: "نتعلمو ونتدربو مع بعض", placement: "نكتاشف المستوى ديالي فالرياضيات", placementD: "شي أسئلة باش نعرفو منين نبداو. تقدر تقول « ما عرفتش ».", homework: "عاوني فالواجب", homeworkD: "نديرو التمرين مع بعض، ماشي بلاصتك", choose: "ختار الأستاذ ديالك", newS: "حصة جديدة", photo: "📷 صور التمرين", manual: "كتب التمرين", skip: "دوز ⏭", mastery: "الإتقان", bravo: "برافو!", log: "سير الحصة" },
+  fr: { yourTurn: "À toi !", hint: "Un indice", again: "Explique autrement", ask: "Poser une question", askPh: "Ta question…", idk: "Je ne sais pas", end: "Terminer", start: "Commencer la séance", ok: "Valider", rem: "reste", mic: "Parler", listening: "Je t'écoute…", lesson: "Cours particulier", lessonD: "On apprend et on s'entraîne ensemble", placement: "Découvrir mon niveau en maths", placementD: "Quelques questions pour savoir par où commencer. Tu peux dire « je ne sais pas ».", homework: "Aide aux devoirs", homeworkD: "On fait ton exercice ensemble, pas à ta place", choose: "Choisis ton professeur", newS: "Nouvelle séance", photo: "📷 Prendre en photo", manual: "Écrire l'exercice", skip: "Passer ⏭", mastery: "Maîtrise", bravo: "Bravo !", log: "Fil de la séance", del: "effacer", answerL: "réponse", quotientL: "quotient", numL: "numérateur", denL: "dénominateur" },
+  ar: { yourTurn: "دورك!", hint: "تلميح", again: "اشرح بطريقة أخرى", ask: "اطرح سؤالا", askPh: "سؤالك…", idk: "لا أعرف", end: "إنهاء", start: "ابدأ الحصة", ok: "تأكيد", rem: "الباقي", mic: "تكلم", listening: "أنا أسمعك…", lesson: "درس خصوصي", lessonD: "نتعلم ونتدرب معا", placement: "اكتشف مستواي في الرياضيات", placementD: "بعض الأسئلة لنعرف من أين نبدأ. يمكنك أن تقول « لا أعرف ».", homework: "مساعدة في الواجبات", homeworkD: "ننجز تمرينك معا، لا مكانك", choose: "اختر أستاذك", newS: "حصة جديدة", photo: "📷 التقط صورة", manual: "اكتب التمرين", skip: "تخطي ⏭", mastery: "الإتقان", bravo: "أحسنت!", log: "سير الحصة", del: "مسح", answerL: "الجواب", quotientL: "الخارج", numL: "البسط", denL: "المقام" },
+  darija: { yourTurn: "دابا نتا!", hint: "شي تلميح", again: "شرح ليا بطريقة أخرى", ask: "سول شي سؤال", askPh: "السؤال ديالك…", idk: "ما عرفتش", end: "سالينا", start: "يالله نبداو", ok: "صافي", rem: "الباقي", mic: "هضر", listening: "كنسمع ليك…", lesson: "درس خصوصي", lessonD: "نتعلمو ونتدربو مع بعض", placement: "نكتاشف المستوى ديالي فالرياضيات", placementD: "شي أسئلة باش نعرفو منين نبداو. تقدر تقول « ما عرفتش ».", homework: "عاوني فالواجب", homeworkD: "نديرو التمرين مع بعض، ماشي بلاصتك", choose: "ختار الأستاذ ديالك", newS: "حصة جديدة", photo: "📷 صور التمرين", manual: "كتب التمرين", skip: "دوز ⏭", mastery: "الإتقان", bravo: "برافو!", log: "سير الحصة", del: "مسح", answerL: "الجواب", quotientL: "الخارج", numL: "البسط", denL: "المقام" },
 };
 type T = (typeof UI)["fr"];
 
@@ -77,12 +78,12 @@ function AnswerPad({ kind, disabled, onSubmit, t, options }: { kind: Kind; disab
     }}>
       <div className="ans-display">
         {kind === "fraction"
-          ? <div className="frac">{box(0, a, "numérateur")}<span className="frac-bar" />{box(1, b, "dénominateur")}</div>
-          : kind === "qr" ? <>{box(0, a, "quotient")}<span className="ans-sep">{t.rem}</span>{box(1, b, t.rem)}</> : box(0, a, "réponse")}
+          ? <div className="frac">{box(0, a, t.numL)}<span className="frac-bar" />{box(1, b, t.denL)}</div>
+          : kind === "qr" ? <>{box(0, a, t.quotientL)}<span className="ans-sep">{t.rem}</span>{box(1, b, t.rem)}</> : box(0, a, t.answerL)}
       </div>
       <div className="keys">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <button key={n} className="key" disabled={disabled} onClick={() => set((cur + n).slice(0, 5))}>{n}</button>)}
-        <button className="key key-muted" disabled={disabled} onClick={() => set(cur.slice(0, -1))} aria-label="effacer">⌫</button>
+        <button className="key key-muted" disabled={disabled} onClick={() => set(cur.slice(0, -1))} aria-label={t.del}>⌫</button>
         <button className="key" disabled={disabled} onClick={() => set((cur + "0").slice(0, 5))}>0</button>
         <button className="key key-ok" disabled={disabled || !ready} onClick={submit}>{t.ok}</button>
       </div>
@@ -300,11 +301,12 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   const launch = (m: Mode, skillId?: string) => { setMode(m); if (m === "homework") { setView("homework"); return; } modeRef.current = m; start(skillId); };
   const [levelTab, setLevelTab] = useState(Math.min(Math.max(home.grade, 1), 6));
   const L = (fr: string, ar: string, da?: string) => (lang === "fr" ? fr : lang === "darija" ? da ?? ar : ar);
+  const tname = (k: TeacherId) => (lang === "fr" ? TEACHERS[k].label : TEACHERS[k].ar);
   const status = !phase || phase !== "running" ? "" : talking ? L("Je t'explique…", "أشرح لك…", "كنشرح ليك…") : busy ? L("Je réfléchis…", "أفكر…", "كنفكر…") : listening ? L("Je t'écoute…", "أسمعك…", "كنسمع ليك…") : awaiting ? L("Je te laisse réfléchir…", "خذ وقتك للتفكير…", "خود وقتك تفكر…") : "";
 
   const faceEl = faceMode === "photo"
-    ? <Portrait3D ref={avatarRef} name={teacher} label={TEACHERS[teacher].label} state={avatarState} />
-    : <div className="svg-face"><TalkingAvatar ref={avatarRef} name={teacher} label={TEACHERS[teacher].label} size={280} state={avatarState} /></div>;
+    ? <Portrait3D ref={avatarRef} name={teacher} label={tname(teacher)} state={avatarState} />
+    : <div className="svg-face"><TalkingAvatar ref={avatarRef} name={teacher} label={tname(teacher)} size={280} state={avatarState} /></div>;
   const gradeTxt = lang === "fr" ? `${home.grade === 1 ? "1re" : `${home.grade}e`} année` : `السنة ${home.grade}`;
   const pct = home.total ? Math.round((100 * home.mastered) / home.total) : 0;
   const dirProps = { dir: rtl ? "rtl" : "ltr", lang: lang === "fr" ? "fr" : "ar" } as const;
@@ -338,9 +340,9 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
         <div className="choose-grid" role="radiogroup" aria-label={t.choose}>
           {(Object.keys(TEACHERS) as TeacherId[]).map((k) => (
             <div key={k} className={`card choose-card ${teacher === k ? "on" : ""}`}>
-              <div><h3>{TEACHERS[k].label} <span className="tag tag-ai">IA</span></h3><p className="muted" style={{ margin: 0 }}>{k === "salma" ? L("Douce et encourageante", "لطيفة ومشجعة") : L("Dynamique et patient", "نشيط وصبور")}</p></div>
-              <Portrait3D name={k} label={TEACHERS[k].label} state={teacher === k ? "listening" : "idle"} />
-              <button role="radio" aria-checked={teacher === k} aria-label={TEACHERS[k].label} className="btn btn-gold btn-block" onClick={() => { pick(k); setView("home"); }}>{L("Choisir ce professeur", "اختر هذا الأستاذ", "ختار هاد الأستاذ")}</button>
+              <div><h3>{tname(k)} <span className="tag tag-ai">{L("IA", "ذكاء اصطناعي")}</span></h3><p className="muted" style={{ margin: 0 }}>{k === "salma" ? L("Douce et encourageante", "لطيفة ومشجعة") : L("Dynamique et patient", "نشيط وصبور")}</p></div>
+              <Portrait3D name={k} label={tname(k)} state={teacher === k ? "listening" : "idle"} />
+              <button role="radio" aria-checked={teacher === k} aria-label={tname(k)} className="btn btn-gold btn-block" onClick={() => { pick(k); setView("home"); }}>{L("Choisir ce professeur", "اختر هذا الأستاذ", "ختار هاد الأستاذ")}</button>
             </div>
           ))}
         </div>
@@ -371,19 +373,19 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
           <div className="card"><p className="muted" style={{ margin: 0 }}>{L("Les leçons de cette année arrivent bientôt. En attendant, tu peux réviser les années précédentes.", "دروس هذه السنة قادمة قريبا. في انتظار ذلك يمكنك مراجعة السنوات السابقة.", "الدروس ديال هاد العام جايين قريب. دابا تقدر تراجع العوام اللي قبل.")}</p></div>
         ) : chapters.map((ch) => (
           <section key={ch} className="level-chapter">
-            <h3>{ch}</h3>
+            <h3>{lang === "fr" ? ch : ({ Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور" } as Record<string, string>)[ch] ?? ch}</h3>
             <div className="level-list">
               {list.filter((k) => k.chapter === ch).map((k) => { const [cls, txt] = badge(k.level); return (
                 <div key={k.id} className="card level-item" data-testid="level-lesson">
                   <div><strong>{lang === "fr" ? k.title.fr : k.title.ar}</strong><span className={`lv ${cls}`}>{txt}</span></div>
-                  <button className="btn btn-gold" disabled={busy} onClick={() => launch("lesson", k.id)}>{L("Apprendre", "تعلم", "تعلم")} ▶</button>
+                  <button className="btn btn-gold" disabled={busy} onClick={() => launch("lesson", k.id)}>{L("Apprendre", "تعلم", "تعلم")} <span className="go" aria-hidden>▶</span></button>
                 </div>
               ); })}
             </div>
           </section>
         ))}
         <button className="btn btn-ghost" onClick={() => setView("home")} style={{ marginTop: 12 }}>← {L("Retour", "رجوع", "رجع")}</button>
-        {error && <div className="err" role="alert">{error}</div>}
+        {error && <div className="err" role="alert">{trError(error, lang)}</div>}
       </div>
     );
   }
@@ -402,14 +404,14 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
           {hwItems.map((it, i) => <button key={i} className="btn" onClick={() => startHomework(it)} dir="ltr">{it.text} ▶</button>)}
           <p className="muted" style={{ margin: 0 }}>{L("Ou écris le calcul :", "أو اكتب العملية:", "ولا كتب العملية:")}</p>
           <div className="hw-manual" dir="ltr">
-            <input aria-label="Premier nombre" inputMode="numeric" value={hw.a} onChange={(e) => setHw({ ...hw, a: e.target.value.replace(/\D/g, "") })} />
-            <select aria-label="Opération" value={hw.op} onChange={(e) => setHw({ ...hw, op: e.target.value })} className="btn"><option value="+">+</option><option value="-">−</option><option value="x">×</option><option value="/">÷</option></select>
-            <input aria-label="Second nombre" inputMode="numeric" value={hw.b} onChange={(e) => setHw({ ...hw, b: e.target.value.replace(/\D/g, "") })} />
-            <button className="btn btn-gold" disabled={!hw.a || !hw.b || busy} onClick={() => startHomework({ text: `${hw.a} ${hw.op} ${hw.b}`, operation: hw.op, a: Number(hw.a), b: Number(hw.b) })}>{t.manual} ▶</button>
+            <input aria-label={L("Premier nombre", "العدد الأول")} inputMode="numeric" value={hw.a} onChange={(e) => setHw({ ...hw, a: e.target.value.replace(/\D/g, "") })} />
+            <select aria-label={L("Opération", "العملية")} value={hw.op} onChange={(e) => setHw({ ...hw, op: e.target.value })} className="btn"><option value="+">+</option><option value="-">−</option><option value="x">×</option><option value="/">÷</option></select>
+            <input aria-label={L("Second nombre", "العدد الثاني")} inputMode="numeric" value={hw.b} onChange={(e) => setHw({ ...hw, b: e.target.value.replace(/\D/g, "") })} />
+            <button className="btn btn-gold" disabled={!hw.a || !hw.b || busy} onClick={() => startHomework({ text: `${hw.a} ${hw.op} ${hw.b}`, operation: hw.op, a: Number(hw.a), b: Number(hw.b) })}>{t.manual} <span className="go" aria-hidden>▶</span></button>
           </div>
         </div>
         <button className="btn btn-ghost" onClick={() => setView("home")} style={{ marginTop: 12 }}>← {L("Retour", "رجوع", "رجع")}</button>
-        {error && <div className="err" role="alert">{error}</div>}
+        {error && <div className="err" role="alert">{trError(error, lang)}</div>}
       </div>
     );
   }
@@ -430,23 +432,23 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
             <div>
               <h2>{L("Prêt à apprendre ?", "مستعد للتعلم؟", "واجد تتعلم؟")}</h2>
               <p className="muted">{home.lastSkill ? L(`Reprends ta dernière séance : ${home.lastSkill}`, `تابع حصتك الأخيرة: ${home.lastSkill}`, `كمل الحصة اللخرة: ${home.lastSkill}`) : L("Quelques questions pour savoir par où commencer : ce n'est pas une note.", "بعض الأسئلة لنعرف من أين نبدأ: ليس امتحانا.", "شي أسئلة باش نعرفو منين نبداو: ماشي نقطة.")}</p>
-              <button className="btn btn-gold btn-xl" onClick={() => launch(home.lastSkill ? "lesson" : "placement")} disabled={busy}>{home.lastSkill ? L("Continuer mon cours", "تابع درسي", "كمل الدرس ديالي") : L("Découvrir mon niveau en maths", "اكتشف مستواي في الرياضيات", "نكتاشف المستوى ديالي فالرياضيات")} ▶</button>
+              <button className="btn btn-gold btn-xl" onClick={() => launch(home.lastSkill ? "lesson" : "placement")} disabled={busy}>{home.lastSkill ? L("Continuer mon cours", "تابع درسي", "كمل الدرس ديالي") : L("Découvrir mon niveau en maths", "اكتشف مستواي في الرياضيات", "نكتاشف المستوى ديالي فالرياضيات")} <span className="go" aria-hidden>▶</span></button>
               {!home.lastSkill && <p className="muted idk-note" style={{ marginTop: 8, fontSize: 14 }}>{L("Tu peux dire « je ne sais pas ».", "يمكنك أن تقول « لا أعرف ».", "تقدر تقول « ما عرفتش ».")}</p>}
               {busy && <p className="muted" role="status" style={{ marginTop: 10 }}>{L("Ton professeur arrive…", "أستاذك قادم…", "الأستاذ جاي…")}</p>}
-              {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{error}</div>}
+              {error && <div className="err" role="alert" data-testid="home-error" style={{ marginTop: 12 }}>{trError(error, lang)}</div>}
               {lang === "fr" && premiumName && (
-                <p className="voice-status" data-testid="voice-status" data-state="premium">🎙️ {L(`Voix naturelle de l'appareil : ${premiumName} ✓`, "")}</p>
+                <p className="voice-status" data-testid="voice-status" data-state="premium">🎙️ {L(`Voix naturelle de l'appareil : ${premiumName} ✓`, `صوت طبيعي من الجهاز: ${premiumName} ✓`)}</p>
               )}
               {lang === "fr" && !premiumName && piper.status !== "unsupported" && (
                 <p className="voice-status" data-testid="voice-status" data-state={piper.status}>
-                  {piper.status === "ready" ? <>🎙️ {L(`Voix naturelle de ${TEACHERS[teacher].label} prête ✓`, "")}</>
-                    : piper.status === "loading" ? <>🎙️ {L(`Préparation de la voix naturelle… ${Math.round(piper.progress * 100)} %`, "")}<span className="voice-bar"><span style={{ width: `${Math.round(piper.progress * 100)}%` }} /></span></>
-                    : <button type="button" className="btn btn-small btn-outline-dark" onClick={() => preparePiper(teacher)}>🎙️ {L(`Activer la voix naturelle (${PIPER_SIZE_MB[teacher]} Mo, une seule fois)`, "")}</button>}
+                  {piper.status === "ready" ? <>🎙️ {L(`Voix naturelle de ${tname(teacher)} prête ✓`, `الصوت الطبيعي ${teacher === "salma" ? "للأستاذة سلمى" : "للأستاذ أمين"} جاهز ✓`)}</>
+                    : piper.status === "loading" ? <>🎙️ {L(`Préparation de la voix naturelle… ${Math.round(piper.progress * 100)} %`, `تحضير الصوت الطبيعي… ${Math.round(piper.progress * 100)} %`)}<span className="voice-bar"><span style={{ width: `${Math.round(piper.progress * 100)}%` }} /></span></>
+                    : <button type="button" className="btn btn-small btn-outline-dark" onClick={() => preparePiper(teacher)}>🎙️ {L(`Activer la voix naturelle (${PIPER_SIZE_MB[teacher]} Mo, une seule fois)`, `تفعيل الصوت الطبيعي (${PIPER_SIZE_MB[teacher]} ميغا، مرة واحدة)`)}</button>}
                 </p>
               )}
             </div>
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/img/${teacher}.webp`} alt={TEACHERS[teacher].label} width={160} height={190} />
+            <img src={`/img/${teacher}.webp`} alt={tname(teacher)} width={160} height={190} />
           </div>
           <div className="card progress-card">
             <h3>{L("Mes progrès", "تقدمي", "التقدم ديالي")}</h3>
@@ -518,17 +520,17 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
           <p className="crumbs">{L("Mathématiques", "الرياضيات")} / {gradeTxt} / {L(`Exercice ${Math.max(1, exCount)}`, `التمرين ${Math.max(1, exCount)}`)}</p>
         </div>
         <div className="lesson-tools">
-          <select aria-label="Langue" value={lang} onChange={(e) => { interrupt(); setLang(e.target.value as Lang); }} className="btn btn-small">
+          <select aria-label={L("Langue", "اللغة")} value={lang} onChange={(e) => { interrupt(); setLang(e.target.value as Lang); }} className="btn btn-small">
             <option value="fr">FR</option><option value="ar">العربية</option><option value="darija">الدارجة</option>
           </select>
-          <button className="btn btn-small" aria-pressed={voiceOn} aria-label="Voix" onClick={() => { voice.current?.unlock(); interrupt(); setVoiceOn(!voiceOn); }}>{voiceOn ? "🔊" : "🔇"}</button>
+          <button className="btn btn-small" aria-pressed={voiceOn} aria-label={L("Voix", "الصوت")} onClick={() => { voice.current?.unlock(); interrupt(); setVoiceOn(!voiceOn); }}>{voiceOn ? "🔊" : "🔇"}</button>
           <button className="btn btn-small" onClick={() => action("end")} disabled={busy}>{t.end}</button>
         </div>
       </div>
       <div className="lesson">
         <aside className="lesson-teacher">
           <div className="card teacher-card">
-            <h3>{TEACHERS[teacher].label} <span className="tag tag-ai">IA</span></h3>
+            <h3>{tname(teacher)} <span className="tag tag-ai">{L("IA", "ذكاء اصطناعي")}</span></h3>
             <div className="teacher-status" aria-live="polite">{status}</div>
             <div className="teacher-frame">{faceEl}</div>
             {progress && mode !== "placement" && (
@@ -549,7 +551,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
           <div className="card board-card">
             <h3>{L("Tableau interactif", "السبورة التفاعلية", "السبورة")}</h3>
             <div className="board-wrap">
-              <Whiteboard scene={scene} steps={steps} activeStep={activeStep} />
+              <Whiteboard scene={scene} steps={steps} activeStep={activeStep} lang={lang} />
               {cheer > 0 && <div key={cheer} className="cheer" aria-hidden>✨ {t.bravo} ✨</div>}
             </div>
             {/* Démonstration guidée : la petite question en cours s'affiche sous le tableau. */}
@@ -576,12 +578,12 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
             {asking ? (
               <form className="ask" onSubmit={(e) => { e.preventDefault(); ask(); }}>
                 <input autoFocus value={question} onChange={(e) => setQuestion(e.target.value)} placeholder={t.askPh} aria-label={t.ask} />
-                <button className="btn btn-teal" aria-label="Envoyer">➤</button>
+                <button className="btn btn-teal" aria-label={L("Envoyer", "إرسال")}>➤</button>
               </form>
             ) : (
               <AnswerPad kind={kind} options={options} disabled={busy || !awaiting} onSubmit={answer} t={t} />
             )}
-            {error && <div className="err" role="alert">{error}</div>}
+            {error && <div className="err" role="alert">{trError(error, lang)}</div>}
           </div>
 
           <details className="history">

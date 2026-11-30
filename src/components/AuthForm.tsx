@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import type { UiLang } from "@/lib/i18n";
-import { tr } from "@/lib/i18n";
+import { tr, trError } from "@/lib/i18n";
 
 /**
  * Formulaire parent. Envoi HTML natif (POST /api/auth/form) : fonctionne même si
@@ -18,7 +18,7 @@ export function AuthForm({ lang = "fr" }: { lang?: UiLang }) {
   }, []);
 
   return (
-    <form className="card" method="post" action="/api/auth/form" style={{ display: "grid", gap: 14 }} aria-label="Espace parents">
+    <form className="card" method="post" action="/api/auth/form" style={{ display: "grid", gap: 14 }} aria-label={lang === "fr" ? "Espace parents" : "فضاء الآباء"}>
       <input type="hidden" name="mode" value={mode} />
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button type="button" className={`btn btn-small ${mode === "signup" ? "btn-teal" : ""}`} onClick={() => setMode("signup")}>{t.create}</button>
@@ -33,7 +33,7 @@ export function AuthForm({ lang = "fr" }: { lang?: UiLang }) {
           <label className="check"><input type="checkbox" name="consent" required /><span>{t.consent} <a href="/confidentialite">↗</a></span></label>
         </>
       ) : <p className="muted" style={{ fontSize: 13, margin: 0 }}>{t.forgot}</p>}
-      {error && <div className="err" role="alert">{error}</div>}
+      {error && <div className="err" role="alert">{trError(error, lang)}</div>}
       <button type="submit" className="btn btn-gold">{mode === "signup" ? t.submitCreate : t.submitLogin}</button>
     </form>
   );

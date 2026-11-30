@@ -49,7 +49,15 @@ function Blocks({ value, x0 }: { value: number; x0: number }) {
   );
 }
 
-function Item({ it, idx }: { it: SceneItem; idx: number }) {
+type BLang = "fr" | "ar" | "darija";
+const TITLE_AR: Record<string, string> = { Comparer: "المقارنة", Compter: "العد", "Dizaine et unités": "عشرة ووحدات", Fraction: "الكسر", "Multiplication posée": "الضرب العمودي", Partage: "التوزيع", "Tableau de numération": "جدول العد", "Addition posée": "الجمع العمودي", "Soustraction posée": "الطرح العمودي", Tableau: "السبورة" };
+/** Titre du tableau dans la langue de l'enfant (les titres viennent du moteur, en français). */
+export function boardTitle(t: string, lang: BLang) {
+  if (lang === "fr") return t;
+  return TITLE_AR[t] ?? t.replace(/ : table de (\d+)$/, " : جدول $1");
+}
+
+function Item({ it, idx, lang }: { it: SceneItem; idx: number; lang: BLang }) {
   switch (it.type) {
     case "column": return <Column {...it} />;
     case "blocks": return <Blocks value={it.value} x0={20 + idx * 220} />;
@@ -57,7 +65,7 @@ function Item({ it, idx }: { it: SceneItem; idx: number }) {
       const [c, d, u] = String(it.value).padStart(3, "0").split("");
       return (
         <g className="anim-in">
-          {[["centaines", c, C.accent], ["dizaines", d, C.sun], ["unités", u, "#7c3aed"]].map(([l, v, col], i) => (
+          {[[lang === "fr" ? "centaines" : "المئات", c, C.accent], [lang === "fr" ? "dizaines" : "العشرات", d, C.sun], [lang === "fr" ? "unités" : "الوحدات", u, "#7c3aed"]].map(([l, v, col], i) => (
             <g key={i}>
               <rect x={30 + i * 110} y={40} width={100} height={110} rx={12} fill="#fff" stroke={col as string} strokeWidth="3" />
               <text x={80 + i * 110} y={64} fontSize="14" textAnchor="middle" fill={C.muted}>{l}</text>
@@ -82,7 +90,7 @@ function Item({ it, idx }: { it: SceneItem; idx: number }) {
         {Array.from({ length: it.rows }).map((_, r) => Array.from({ length: it.cols }).map((_, c) => (
           <circle key={`${r}-${c}`} cx={40 + c * 26} cy={40 + r * 26} r={9} fill={r % 2 ? C.sun : C.accent} />
         )))}
-        <text x={40} y={60 + it.rows * 26} fontSize="16" fill={C.muted}>{it.rows} rangées de {it.cols}</text>
+        <text x={40} y={60 + it.rows * 26} fontSize="16" fill={C.muted}>{lang === "fr" ? `${it.rows} rangées de ${it.cols}` : `${it.rows} صفوف من ${it.cols}`}</text>
       </g>
     );
     case "share": {
@@ -115,7 +123,7 @@ function Item({ it, idx }: { it: SceneItem; idx: number }) {
         {it.lines.map((l, i) => (
           <g key={i}>
             {l.tone === "focus" && <rect x={24} y={36 + i * 44} width={372} height={38} rx={10} fill="#FFB238" opacity="0.3" data-focus="line" />}
-            <text x={40} y={63 + i * 44} fontSize="24" fontWeight="800" fill={l.tone === "ok" ? "#087F78" : l.tone === "no" ? "#94a3b8" : C.ink} data-line={i}>{l.text}</text>
+            <text x={40} y={63 + i * 44} fontSize="24" fontWeight="800" fill={l.tone === "ok" ? "#087F78" : l.tone === "no" ? "#94a3b8" : C.ink} data-line={i}>{lang !== "fr" && l.ar ? l.ar : l.text}</text>
           </g>
         ))}
       </g>
@@ -151,7 +159,8 @@ function Item({ it, idx }: { it: SceneItem; idx: number }) {
   }
 }
 
-export function Whiteboard({ scene, steps, activeStep }: { scene: Scene | null; steps: string[]; activeStep: number }) {
+export function Whiteboard({ scene, steps, activeStep, lang = "fr" }: { scene: Scene | null; steps: string[]; activeStep: number; lang?: BLang }) {
+  const L = (fr: string, ar: string) => (lang === "fr" ? fr : ar);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [drawing, setDrawing] = useState(false);
   const [penOn, setPenOn] = useState(false);
@@ -172,10 +181,10 @@ export function Whiteboard({ scene, steps, activeStep }: { scene: Scene | null; 
   const clear = () => { const c = canvas.current; c?.getContext("2d")?.clearRect(0, 0, c.width, c.height); };
 
   return (
-    <div className="board" aria-label="Tableau blanc">
-      <div className="board-title">{scene?.title ?? "Tableau"}</div>
+    <div className="board" aria-label={L("Tableau blanc", "السبورة")}>
+      <div className="board-title">{boardTitle(scene?.title ?? "Tableau", lang)}</div>
       <svg className="scene" viewBox="0 0 420 240" preserveAspectRatio="xMidYMid meet" aria-hidden>
-        {scene?.items.map((it, i) => <Item key={`${scene.title}-${i}`} it={it} idx={i} />)}
+        {scene?.items.map((it, i) => <Item key={`${scene.title}-${i}`} it={it} idx={i} lang={lang} />)}
       </svg>
       <canvas
         ref={canvas}
@@ -191,8 +200,8 @@ export function Whiteboard({ scene, steps, activeStep }: { scene: Scene | null; 
         </div>
       )}
       <div className="board-tools">
-        <button className={`btn ${penOn ? "btn-sun" : ""}`} onClick={() => setPenOn(!penOn)} aria-pressed={penOn}>✏️ {penOn ? "Dessin activé" : "Dessiner"}</button>
-        <button className="btn" onClick={clear} aria-label="Effacer le dessin">🧽</button>
+        <button className={`btn ${penOn ? "btn-sun" : ""}`} onClick={() => setPenOn(!penOn)} aria-pressed={penOn}>✏️ {penOn ? L("Dessin activé", "الرسم مفعل") : L("Dessiner", "ارسم")}</button>
+        <button className="btn" onClick={clear} aria-label={L("Effacer le dessin", "امسح الرسم")}>🧽</button>
       </div>
     </div>
   );

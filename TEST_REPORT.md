@@ -115,6 +115,13 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - Unitaires **87/87**. Build de production local : Edge simulé → Denise (Natural), 0 téléchargement ; ordinateur → Denise ; iPhone → voix de l'appareil ; E2E complet et voix Piper : **SUCCÈS**. Lien de test https://test-voix--oustadia.netlify.app : Edge simulé → Denise (Natural) **SUCCÈS**.
 - **Non vérifié** : rendu réel des voix premium (dépend de l'appareil ; pas de sortie audio ici).
 
+## Version arabe complète (2026-11-30)
+- Toute l'interface en arabe (et darija) : accueil, connexion, confidentialité, famille, tableau de bord parents (KPIs, domaines, erreurs typiques, réglages, comptes rendus, suppression), espace enfant, leçons par niveau, classe (tableau : titres, centaines/dizaines/unités, division guidée), aide aux devoirs, essai, administration, messages d'erreur du serveur (traduits à l'affichage, `trError`), libellés d'accessibilité, noms des professeurs (الأستاذة سلمى / الأستاذ أمين), flèches orientées pour le RTL.
+- Défaut de contenu corrigé : la page confidentialité citait Anthropic comme fournisseur IA alors que le site utilise Google Gemini.
+- Audit automatique `tests/e2e/arabic-audit.mjs` (relève tout texte latin visible, y compris SVG du tableau, placeholders, aria-label, options) : **128 textes français → 0**, en arabe **et** en darija (seuls des noms techniques/licences sont tolérés).
+- Régression français : unitaires **87/87**, E2E complet, leçons par niveau, correction guidée : **SUCCÈS** (build de production local).
+- **Limite** : les étiquettes « Prof. Salma / Prof. Amine » incrustées dans les images des personnages restent en lettres latines (images à refaire). Voix en arabe : voix arabe de l'appareil (pas de voix Piper féminine en arabe).
+
 ## NON testé (et pourquoi)
 | Élément | Raison |
 |---|---|

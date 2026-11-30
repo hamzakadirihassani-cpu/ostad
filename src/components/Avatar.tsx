@@ -1,8 +1,8 @@
 import Link from "next/link";
 /** Ostad : personnage volontairement non humain (identifiable comme IA). */
-export function Avatar({ speaking = false, size = 48 }: { speaking?: boolean; size?: number }) {
+export function Avatar({ speaking = false, size = 48, label = "Ostad, professeur virtuel (IA)" }: { speaking?: boolean; size?: number; label?: string }) {
   return (
-    <svg viewBox="0 0 48 48" width={size} height={size} className={`avatar ${speaking ? "speaking" : ""}`} role="img" aria-label="Ostad, professeur virtuel (IA)">
+    <svg viewBox="0 0 48 48" width={size} height={size} className={`avatar ${speaking ? "speaking" : ""}`} role="img" aria-label={label}>
       <rect x="4" y="8" width="40" height="34" rx="14" fill="#0f766e" />
       <rect x="9" y="13" width="30" height="24" rx="10" fill="#d7efe9" />
       <circle cx="18" cy="23" r="3" fill="#1f2937" />

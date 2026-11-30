@@ -52,3 +52,4 @@
 ## 2026-11-29 — Lien
 - Le site de l'ancien compte avait disparu (404 sur oustadia.netlify.app). Le site actuel a été renommé « oustadia » : https://oustadia.netlify.app ; https://oustadia-ma.netlify.app redirige (301) vers lui. E2E complet + voix naturelle sur le lien rétabli : SUCCÈS.
 - Salma : voix siwis + lecture expressive (prêt, testé en local). **Déploiement bloqué** : crédits Netlify épuisés jusqu'au 21/12/2026 (trop de déploiements). Voix masculine à améliorer.
+- Version arabe complète de la plateforme (audit automatique : 0 texte français en arabe et darija). Reste : images des personnages avec étiquettes latines.

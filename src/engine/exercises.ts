@@ -402,13 +402,13 @@ function subGuide(a: number, b: number): GuideStep[] {
 /** 42 ÷ 6 : on cherche dans la table de 6 (6 × 5 = 30, pas assez ; 6 × 7 = 42). Avec reste : a − b × q. */
 function divGuide(a: number, b: number): GuideStep[] {
   const q = Math.floor(a / b), rem = a % b;
-  const lines: { text: string; tone?: "focus" | "no" | "ok" }[] = [];
-  const sc = (extra?: { text: string; tone?: "focus" | "no" | "ok" }): Scene => ({ title: `${a} ÷ ${b} : table de ${b}`, items: [{ type: "lines", lines: extra ? [...lines, extra] : [...lines] }] });
+  const lines: { text: string; ar?: string; tone?: "focus" | "no" | "ok" }[] = [];
+  const sc = (extra?: { text: string; ar?: string; tone?: "focus" | "no" | "ok" }): Scene => ({ title: `${a} ÷ ${b} : table de ${b}`, items: [{ type: "lines", lines: extra ? [...lines, extra] : [...lines] }] });
   const steps: GuideStep[] = [];
   const tryK = q >= 3 ? q - 2 : null;
   if (tryK) {
     const askScene = sc({ text: `${b} × ${tryK} = ?`, tone: "focus" });
-    lines.push({ text: `${b} × ${tryK} = ${b * tryK}  (moins que ${a})`, tone: "no" });
+    lines.push({ text: `${b} × ${tryK} = ${b * tryK}  (moins que ${a})`, ar: `${b} × ${tryK} = ${b * tryK}  (أقل من ${a})`, tone: "no" });
     steps.push({ ask: { fr: `Cherchons dans la table de ${b}. Combien font ${b} × ${tryK} ?`, ar: `لنبحث في جدول ${b}. كم يساوي ${b} × ${tryK}؟` }, answer: b * tryK, askScene, calc: ["×", b, tryK],
       done: { fr: `${b * tryK} : c'est moins que ${a}, on peut aller plus loin.`, ar: `${b * tryK}: أقل من ${a}، يمكن أن نذهب أبعد.` }, doneScene: sc() });
   }
@@ -421,7 +421,7 @@ function divGuide(a: number, b: number): GuideStep[] {
   }
   if (rem) {
     const askScene = sc({ text: `${a} − ${b * q} = ?`, tone: "focus" });
-    lines.push({ text: `reste : ${a} − ${b * q} = ${rem}  (${rem} < ${b} ✔)`, tone: "ok" });
+    lines.push({ text: `reste : ${a} − ${b * q} = ${rem}  (${rem} < ${b} ✔)`, ar: `الباقي: ${a} − ${b * q} = ${rem}  (${rem} < ${b} ✔)`, tone: "ok" });
     steps.push({ ask: { fr: `Combien reste-t-il ? Combien font ${a} − ${b * q} ?`, ar: `كم يبقى؟ كم يساوي ${a} − ${b * q}؟` }, answer: rem, askScene, calc: ["−", a, b * q],
       done: { fr: `Il reste ${rem}, plus petit que ${b} ✔. Donc ${a} ÷ ${b} = ${q} reste ${rem}.`, ar: `يبقى ${rem}، أصغر من ${b} ✔. إذن ${a} ÷ ${b} = ${q} والباقي ${rem}.` }, doneScene: sc() });
   }

@@ -198,7 +198,7 @@ export const TalkingAvatar = forwardRef<TalkingAvatarHandle, { name: TeacherId; 
           </g>
         </svg>
         <figcaption className="avatar-badge">
-          <span className="tag tag-ai">IA</span> {label}
+          <span className="tag tag-ai">{/[\u0600-\u06FF]/.test(label) ? "ذكاء اصطناعي" : "IA"}</span> {label}
           <span className={`state-dot state-${state}`} aria-label={state} />
         </figcaption>
       </figure>

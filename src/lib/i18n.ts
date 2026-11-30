@@ -50,3 +50,47 @@ const darija: Dict = {
 
 export const DICT: Record<UiLang, Dict> = { fr, ar, darija };
 export const tr = (l: UiLang) => DICT[l];
+
+/** Texte dans la langue choisie : `L("fr", "ar", "darija?")` (darija = arabe si non fourni). */
+export const pick = (l: UiLang) => (fr: string, ar: string, da?: string) => (l === "fr" ? fr : l === "darija" ? da ?? ar : ar);
+
+/** Messages d'erreur du serveur (en français) traduits à l'affichage. */
+const ERR_AR: [RegExp, string | ((...m: string[]) => string)][] = [
+  [/^Ce n'est pas l'heure prévue par tes parents pour travailler \(de (\S+) à (\S+)\)/, (_, a, b) => `ليس هذا هو الوقت الذي حدده والداك للعمل (من ${a} إلى ${b}). اطلب منهما تغيير التوقيت في فضاء الآباء.`],
+  [/^Trop de tentatives, réessayez dans 15 minutes/, "محاولات كثيرة، أعد المحاولة بعد 15 دقيقة"],
+  [/^Trop de tentatives/, "محاولات كثيرة"],
+  [/^Cochez les deux cases/, "ضع علامة في الخانتين (الولي/الوصي القانوني والموافقة)."],
+  [/^Le consentement parental/, "موافقة الولي والتأكيد على أنك الولي أو الوصي القانوني مطلوبان."],
+  [/^Identifiants incorrects/, "معلومات الدخول غير صحيحة"],
+  [/^Mot de passe incorrect/, "كلمة المرور غير صحيحة"],
+  [/^E-mail invalide/, "بريد إلكتروني غير صالح"],
+  [/^Mot de passe : 10 caractères minimum/, "كلمة المرور: 10 أحرف على الأقل"],
+  [/^Compte déjà existant/, "الحساب موجود مسبقا"],
+  [/^Non connecté/, "غير متصل، يرجى تسجيل الدخول"],
+  [/^Accès refusé/, "الولوج مرفوض"],
+  [/^Enfant manquant/, "الطفل غير محدد"],
+  [/^Prénom ou surnom requis/, "الاسم الشخصي أو اللقب مطلوب"],
+  [/^Année invalide/, "سنة غير صالحة"],
+  [/^6 enfants maximum/, "6 أطفال على الأكثر لكل عائلة"],
+  [/^Doucement/, "على مهلك 🙂 خذ وقتك للتفكير."],
+  [/^Action inconnue/, "عملية غير معروفة"],
+  [/^La lecture de photo nécessite/, "قراءة الصورة تتطلب تفعيل الذكاء الاصطناعي. اكتب التمرين بيدك."],
+  [/^L'IA est désactivée par tes parents/, "الذكاء الاصطناعي معطل من طرف والديك. اكتب التمرين بيدك."],
+  [/^Quota IA du jour atteint/, "تم بلوغ حصة الذكاء الاصطناعي لهذا اليوم. اكتب التمرين بيدك."],
+  [/^Trop de photos/, "صور كثيرة لهذا اليوم"],
+  [/^Photo manquante/, "الصورة غير موجودة"],
+  [/^Photo trop lourde/, "الصورة ثقيلة جدا (4 ميغا كحد أقصى)"],
+  [/^Format accepté/, "الصيغ المقبولة: JPEG وPNG وWebP"],
+  [/^Connexion perdue/, "انقطع الاتصال. حاول مجددا."],
+  [/^La reconnaissance vocale/, "التعرف على الصوت غير متاح في هذا المتصفح."],
+  [/^Je n'arrive pas à lire la photo/, "لم أستطع قراءة الصورة. أعد التقاطها مستوية وبإضاءة جيدة، أو اكتب التمرين."],
+  [/^Jeton administrateur invalide/, "رمز المسؤول غير صالح"],
+  [/^Administration désactivée/, "الإدارة غير مفعلة على هذا الخادم."],
+  [/^Erreur/, "خطأ"],
+];
+export function trError(msg: string | null | undefined, l: UiLang): string | null {
+  if (!msg) return msg ?? null;
+  if (l === "fr") return msg;
+  for (const [re, ar] of ERR_AR) { const m = msg.match(re); if (m) return typeof ar === "string" ? ar : ar(...m); }
+  return msg;
+}

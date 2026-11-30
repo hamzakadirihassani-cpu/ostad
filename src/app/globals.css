@@ -373,3 +373,7 @@ body:not([data-ready]) main button:not([type="submit"]) { opacity: .55; pointer-
 .voice-bar { display: block; height: 6px; border-radius: 99px; background: #e8edf2; overflow: hidden; max-width: 260px; }
 .voice-bar span { display: block; height: 100%; background: var(--teal, #087F78); transition: width .3s; }
 .btn-outline-dark { background: #fff; border: 1.5px solid #d7dee6; color: var(--navy, #142C40); justify-self: start; }
+
+/* Flèches « suivant » : vers la gauche en arabe */
+.go { display: inline-block; }
+[dir="rtl"] .go { transform: scaleX(-1); }

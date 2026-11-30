@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { currentParentId } from "@/lib/auth";
 import { SiteHeader, currentLang } from "@/components/ui/SiteHeader";
-import { tr } from "@/lib/i18n";
+import { pick, tr } from "@/lib/i18n";
 
 const ICONS = ["💬", "🎯", "🪜", "👨‍👩‍👧"];
 
@@ -19,7 +19,7 @@ export default async function Home() {
           <h1 className="hero-title">{t.hero.t1} <em>{t.hero.t2}</em> {t.hero.t3}</h1>
           <p className="hero-sub">{t.hero.sub}</p>
           <form method="post" action="/api/demo" className="hero-cta">
-            <button type="submit" className="btn btn-gold btn-xl">{t.hero.cta} ▶</button>
+            <button type="submit" className="btn btn-gold btn-xl">{t.hero.cta} <span className="go" aria-hidden>▶</span></button>
           </form>
           <div className="checks"><span>{t.hero.free}</span><span>{t.hero.noSignup}</span><span>{t.hero.noAds}</span></div>
         </div>
@@ -29,7 +29,7 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="features" aria-label="Points forts">
+      <section className="features" aria-label={pick(lang)("Points forts", "نقاط القوة")}>
         {t.features.map(([h, p], i) => (
           <div key={h} className="feature"><span className="feature-icon" aria-hidden>{ICONS[i]}</span><div><strong>{h}</strong><span>{p}</span></div></div>
         ))}
@@ -49,7 +49,7 @@ export default async function Home() {
             <div key={k} className="card teacher-tile">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={`/img/${k}.webp`} alt={k === "salma" ? "Prof. Salma" : "Prof. Amine"} width={150} height={180} />
-              <div><h3>{k === "salma" ? "Prof. Salma" : "Prof. Amine"} <span className="tag tag-ai">IA</span></h3><p className="muted">{t.teachersSec[k]}</p></div>
+              <div><h3>{pick(lang)(k === "salma" ? "Prof. Salma" : "Prof. Amine", k === "salma" ? "الأستاذة سلمى" : "الأستاذ أمين")} <span className="tag tag-ai">{pick(lang)("IA", "ذكاء اصطناعي")}</span></h3><p className="muted">{t.teachersSec[k]}</p></div>
             </div>
           ))}
         </div>
@@ -70,8 +70,8 @@ export default async function Home() {
           <img src="/img/duo.webp" alt="" style={{ width: "100%", borderRadius: 16 }} width={854} height={473} />
         </div>
       </section>
-      <p className="foot-note">© Ostad IA · <Link href="/confidentialite">Confidentialité</Link> · <Link href="/abonnements">{t.nav.plans}</Link></p>
-      <p className="foot-note">Voix naturelle : Piper (MIT) ; Prof. Salma : voix « siwis » (CC BY 4.0, SIWIS, Université d&apos;Édimbourg) ; Prof. Amine : voix « upmc » Pierre (CC BY-SA 4.0, MaryTTS/UPMC).</p>
+      <p className="foot-note">© {pick(lang)("Ostad IA", "أستاذ")} · <Link href="/confidentialite">{pick(lang)("Confidentialité", "الخصوصية")}</Link> · <Link href="/abonnements">{t.nav.plans}</Link></p>
+      <p className="foot-note">{pick(lang)("Voix naturelle : Piper (MIT) ; Prof. Salma : voix « siwis » (CC BY 4.0, SIWIS, Université d'Édimbourg) ; Prof. Amine : voix « upmc » Pierre (CC BY-SA 4.0, MaryTTS/UPMC).", "الصوت الطبيعي: Piper (MIT)؛ الأستاذة سلمى: صوت « siwis » (CC BY 4.0، SIWIS، جامعة إدنبرة)؛ الأستاذ أمين: صوت « upmc » Pierre (CC BY-SA 4.0، MaryTTS/UPMC).")}</p>
     </main>
   );
 }

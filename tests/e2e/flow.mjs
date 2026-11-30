@@ -73,7 +73,7 @@ async function answer(text) {
 }
 
 // Évaluation initiale
-await page.getByRole("button", { name: "Découvrir mon niveau en maths", exact: true }).click();
+await page.locator(".mode-card2").getByRole("button", { name: "Découvrir mon niveau en maths", exact: true }).click();
 let n = 0, last = "", stayed = 0;
 while (n++ < 60) {
   await waitTurn();

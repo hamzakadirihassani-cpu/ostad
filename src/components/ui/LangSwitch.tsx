@@ -9,11 +9,11 @@ export function LangSwitch({ current }: { current: UiLang }) {
     window.location.reload();
   };
   return (
-    <div className="lang-switch" role="group" aria-label="Langue">
+    <div className="lang-switch" role="group" aria-label={current === "fr" ? "Langue" : "اللغة"}>
       {(["fr", "ar", "darija"] as UiLang[]).map((l, i) => (
         <span key={l}>
           {i > 0 && <span className="sep" aria-hidden>/</span>}
-          <button type="button" className={current === l ? "on" : ""} aria-pressed={current === l} onClick={() => set(l)}>{{ fr: "FR", ar: "AR", darija: "Darija" }[l]}</button>
+          <button type="button" className={current === l ? "on" : ""} aria-pressed={current === l} onClick={() => set(l)}>{{ fr: "FR", ar: "العربية", darija: "الدارجة" }[l]}</button>
         </span>
       ))}
     </div>
