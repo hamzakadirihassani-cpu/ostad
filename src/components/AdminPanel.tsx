@@ -15,7 +15,7 @@ type Overview = {
 };
 const SECTIONS = ["Vue générale", "Utilisateurs", "Programme", "Exercices", "Professeurs IA", "Abonnements", "Coûts et erreurs"] as const;
 const SECTION_AR: Record<(typeof SECTIONS)[number], string> = { "Vue générale": "نظرة عامة", Utilisateurs: "المستخدمون", Programme: "البرنامج", Exercices: "التمارين", "Professeurs IA": "الأساتذة الأذكياء", Abonnements: "الاشتراكات", "Coûts et erreurs": "التكاليف والأخطاء" };
-const CHAPTER_AR: Record<string, string> = { Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور" };
+const CHAPTER_AR: Record<string, string> = { Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور", Mesures: "القياس", "Géométrie": "الهندسة", "Proportionnalité": "التناسبية", "Nombres décimaux": "الأعداد العشرية" };
 
 export function AdminPanel({ lang = "fr" }: { lang?: UiLang }) {
   const L = pick(lang);

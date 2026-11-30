@@ -18,15 +18,15 @@ import { onPiperChange, piperCached, piperState, preparePiper, PIPER_SIZE_MB, ty
 
 type Lang = "fr" | "ar" | "darija";
 type Mode = "lesson" | "placement" | "homework";
-type Kind = "integer" | "qr" | "fraction" | "choice" | "pick" | null;
+type Kind = "integer" | "qr" | "fraction" | "choice" | "pick" | "decimal" | null;
 interface Progress { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }
 
 const TEACHERS: Record<TeacherId, { label: string; ar: string }> = { salma: { label: "Prof. Salma", ar: "الأستاذة سلمى" }, amine: { label: "Prof. Amine", ar: "الأستاذ أمين" } };
 const VOICE_LANG: Record<Lang, string> = { fr: "fr-FR", ar: "ar-MA", darija: "ar-MA" };
 const UI = {
-  fr: { yourTurn: "À toi !", hint: "Un indice", again: "Explique autrement", ask: "Poser une question", askPh: "Ta question…", idk: "Je ne sais pas", end: "Terminer", start: "Commencer la séance", ok: "Valider", rem: "reste", mic: "Parler", listening: "Je t'écoute…", lesson: "Cours particulier", lessonD: "On apprend et on s'entraîne ensemble", placement: "Découvrir mon niveau en maths", placementD: "Quelques questions pour savoir par où commencer. Tu peux dire « je ne sais pas ».", homework: "Aide aux devoirs", homeworkD: "On fait ton exercice ensemble, pas à ta place", choose: "Choisis ton professeur", newS: "Nouvelle séance", photo: "📷 Prendre en photo", manual: "Écrire l'exercice", skip: "Passer ⏭", mastery: "Maîtrise", bravo: "Bravo !", log: "Fil de la séance", del: "effacer", answerL: "réponse", quotientL: "quotient", numL: "numérateur", denL: "dénominateur" },
-  ar: { yourTurn: "دورك!", hint: "تلميح", again: "اشرح بطريقة أخرى", ask: "اطرح سؤالا", askPh: "سؤالك…", idk: "لا أعرف", end: "إنهاء", start: "ابدأ الحصة", ok: "تأكيد", rem: "الباقي", mic: "تكلم", listening: "أنا أسمعك…", lesson: "درس خصوصي", lessonD: "نتعلم ونتدرب معا", placement: "اكتشف مستواي في الرياضيات", placementD: "بعض الأسئلة لنعرف من أين نبدأ. يمكنك أن تقول « لا أعرف ».", homework: "مساعدة في الواجبات", homeworkD: "ننجز تمرينك معا، لا مكانك", choose: "اختر أستاذك", newS: "حصة جديدة", photo: "📷 التقط صورة", manual: "اكتب التمرين", skip: "تخطي ⏭", mastery: "الإتقان", bravo: "أحسنت!", log: "سير الحصة", del: "مسح", answerL: "الجواب", quotientL: "الخارج", numL: "البسط", denL: "المقام" },
-  darija: { yourTurn: "دابا نتا!", hint: "شي تلميح", again: "شرح ليا بطريقة أخرى", ask: "سول شي سؤال", askPh: "السؤال ديالك…", idk: "ما عرفتش", end: "سالينا", start: "يالله نبداو", ok: "صافي", rem: "الباقي", mic: "هضر", listening: "كنسمع ليك…", lesson: "درس خصوصي", lessonD: "نتعلمو ونتدربو مع بعض", placement: "نكتاشف المستوى ديالي فالرياضيات", placementD: "شي أسئلة باش نعرفو منين نبداو. تقدر تقول « ما عرفتش ».", homework: "عاوني فالواجب", homeworkD: "نديرو التمرين مع بعض، ماشي بلاصتك", choose: "ختار الأستاذ ديالك", newS: "حصة جديدة", photo: "📷 صور التمرين", manual: "كتب التمرين", skip: "دوز ⏭", mastery: "الإتقان", bravo: "برافو!", log: "سير الحصة", del: "مسح", answerL: "الجواب", quotientL: "الخارج", numL: "البسط", denL: "المقام" },
+  fr: { yourTurn: "À toi !", hint: "Un indice", again: "Explique autrement", ask: "Poser une question", askPh: "Ta question…", idk: "Je ne sais pas", end: "Terminer", start: "Commencer la séance", ok: "Valider", rem: "reste", mic: "Parler", listening: "Je t'écoute…", lesson: "Cours particulier", lessonD: "On apprend et on s'entraîne ensemble", placement: "Découvrir mon niveau en maths", placementD: "Quelques questions pour savoir par où commencer. Tu peux dire « je ne sais pas ».", homework: "Aide aux devoirs", homeworkD: "On fait ton exercice ensemble, pas à ta place", choose: "Choisis ton professeur", newS: "Nouvelle séance", photo: "📷 Prendre en photo", manual: "Écrire l'exercice", skip: "Passer ⏭", mastery: "Maîtrise", bravo: "Bravo !", log: "Fil de la séance", del: "effacer", answerL: "réponse", quotientL: "quotient", numL: "numérateur", denL: "dénominateur", comma: "virgule" },
+  ar: { yourTurn: "دورك!", hint: "تلميح", again: "اشرح بطريقة أخرى", ask: "اطرح سؤالا", askPh: "سؤالك…", idk: "لا أعرف", end: "إنهاء", start: "ابدأ الحصة", ok: "تأكيد", rem: "الباقي", mic: "تكلم", listening: "أنا أسمعك…", lesson: "درس خصوصي", lessonD: "نتعلم ونتدرب معا", placement: "اكتشف مستواي في الرياضيات", placementD: "بعض الأسئلة لنعرف من أين نبدأ. يمكنك أن تقول « لا أعرف ».", homework: "مساعدة في الواجبات", homeworkD: "ننجز تمرينك معا، لا مكانك", choose: "اختر أستاذك", newS: "حصة جديدة", photo: "📷 التقط صورة", manual: "اكتب التمرين", skip: "تخطي ⏭", mastery: "الإتقان", bravo: "أحسنت!", log: "سير الحصة", del: "مسح", answerL: "الجواب", quotientL: "الخارج", numL: "البسط", denL: "المقام", comma: "فاصلة" },
+  darija: { yourTurn: "دابا نتا!", hint: "شي تلميح", again: "شرح ليا بطريقة أخرى", ask: "سول شي سؤال", askPh: "السؤال ديالك…", idk: "ما عرفتش", end: "سالينا", start: "يالله نبداو", ok: "صافي", rem: "الباقي", mic: "هضر", listening: "كنسمع ليك…", lesson: "درس خصوصي", lessonD: "نتعلمو ونتدربو مع بعض", placement: "نكتاشف المستوى ديالي فالرياضيات", placementD: "شي أسئلة باش نعرفو منين نبداو. تقدر تقول « ما عرفتش ».", homework: "عاوني فالواجب", homeworkD: "نديرو التمرين مع بعض، ماشي بلاصتك", choose: "ختار الأستاذ ديالك", newS: "حصة جديدة", photo: "📷 صور التمرين", manual: "كتب التمرين", skip: "دوز ⏭", mastery: "الإتقان", bravo: "برافو!", log: "سير الحصة", del: "مسح", answerL: "الجواب", quotientL: "الخارج", numL: "البسط", denL: "المقام", comma: "فاصلة" },
 };
 type T = (typeof UI)["fr"];
 
@@ -71,7 +71,8 @@ function AnswerPad({ kind, disabled, onSubmit, t, options }: { kind: Kind; disab
   return (
     <div className="pad" dir="ltr" tabIndex={0} data-testid="pad" onKeyDown={(e) => {
       if (disabled) return;
-      if (/^[0-9]$/.test(e.key)) set((cur + e.key).slice(0, 5));
+      if (/^[0-9]$/.test(e.key)) set((cur + e.key).slice(0, 7));
+      else if (kind === "decimal" && /^[,.]$/.test(e.key) && cur && !cur.includes(",")) set(cur + ",");
       else if (e.key === "Backspace") set(cur.slice(0, -1));
       else if (e.key === "Enter") submit();
       else if (e.key === "Tab" && two) { e.preventDefault(); setField(field ? 0 : 1); }
@@ -82,10 +83,11 @@ function AnswerPad({ kind, disabled, onSubmit, t, options }: { kind: Kind; disab
           : kind === "qr" ? <>{box(0, a, t.quotientL)}<span className="ans-sep">{t.rem}</span>{box(1, b, t.rem)}</> : box(0, a, t.answerL)}
       </div>
       <div className="keys">
-        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <button key={n} className="key" disabled={disabled} onClick={() => set((cur + n).slice(0, 5))}>{n}</button>)}
+        {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => <button key={n} className="key" disabled={disabled} onClick={() => set((cur + n).slice(0, 7))}>{n}</button>)}
         <button className="key key-muted" disabled={disabled} onClick={() => set(cur.slice(0, -1))} aria-label={t.del}>⌫</button>
-        <button className="key" disabled={disabled} onClick={() => set((cur + "0").slice(0, 5))}>0</button>
-        <button className="key key-ok" disabled={disabled || !ready} onClick={submit}>{t.ok}</button>
+        <button className="key" disabled={disabled} onClick={() => set((cur + "0").slice(0, 7))}>0</button>
+        {kind === "decimal" && <button className="key" disabled={disabled || !cur || cur.includes(",")} onClick={() => set(cur + ",")} aria-label={t.comma} data-testid="key-comma">,</button>}
+        <button className={`key key-ok ${kind === "decimal" ? "key-wide" : ""}`} disabled={disabled || !ready} onClick={submit}>{t.ok}</button>
       </div>
     </div>
   );
@@ -378,7 +380,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
           <div className="card"><p className="muted" style={{ margin: 0 }}>{L("Les leçons de cette année arrivent bientôt. En attendant, tu peux réviser les années précédentes.", "دروس هذه السنة قادمة قريبا. في انتظار ذلك يمكنك مراجعة السنوات السابقة.", "الدروس ديال هاد العام جايين قريب. دابا تقدر تراجع العوام اللي قبل.")}</p></div>
         ) : chapters.map((ch) => (
           <section key={ch} className="level-chapter">
-            <h3>{lang === "fr" ? ch : ({ Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور" } as Record<string, string>)[ch] ?? ch}</h3>
+            <h3>{lang === "fr" ? ch : ({ Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور", Mesures: "القياس", "Géométrie": "الهندسة", "Proportionnalité": "التناسبية", "Nombres décimaux": "الأعداد العشرية" } as Record<string, string>)[ch] ?? ch}</h3>
             <div className="level-list">
               {list.filter((k) => k.chapter === ch).map((k) => { const [cls, txt] = badge(k.level); return (
                 <div key={k.id} className="card level-item" data-testid="level-lesson">

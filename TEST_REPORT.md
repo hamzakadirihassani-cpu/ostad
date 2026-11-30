@@ -135,3 +135,9 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 | Photos de vrais cahiers (écriture d'enfant, arabe) | Testé seulement sur une image générée ; il faut un jeu de vraies photos |
 | Image Docker | Démon Docker indisponible dans cet environnement |
 | Validation pédagogique par des enseignants, conformité au programme officiel | Requiert des humains et le document officiel (voir CURRICULUM_SOURCES.md) |
+
+## Programme 1re → 6e (2026-11-30)
+- `npm test` : **107 réussis**, 6 ignorés (IA réelle). Test des 2 000 graines : 43 compétences × 3 difficultés = 258 000 exercices validés par le solveur indépendant. `tests/upper.test.ts` : prérequis et sources existants, aucune compétence `verified_official`, lecture « 12,5 / 12.5 / ١٢٫٥ », fractions égales, 13 erreurs typiques détectées sur 50 graines chacune.
+- `tsc --noEmit`, `eslint src --quiet` : OK.
+- E2E (build de production local, Chromium, iPhone 13) : `flow.mjs` SUCCÈS (après adaptation du test aux nouvelles questions), `guided.mjs` SUCCÈS, `levels.mjs` SUCCÈS (1AP 9, 2AP 6, 3AP 6, 4AP 9, 5AP 7, 6AP 6 leçons), nouveau `upper.mjs` SUCCÈS (décimal à la touche virgule, durée, fraction : réponse juste → Exercice 2), `arabic-audit.mjs` : 0 texte français.
+- Non fait : déploiement (crédits Netlify épuisés), relecture par des enseignants.

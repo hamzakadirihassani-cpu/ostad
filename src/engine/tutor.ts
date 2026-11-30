@@ -216,6 +216,9 @@ export function tutorStep(session: Session, model: Model, action: Action, skills
       if (next >= ex.guide.length) s.guide = null;
       return { session: s, model, messages: [child, phrase("guideOk", L, "praise"), { role: "tutor", text: gText(g.done, L), scene: g.doneScene, kind: "explain" }, ...guideNext(ex, next, L)], events: [] };
     }
+    // L'enfant donne directement le bon résultat de l'exercice entier : on l'accepte (fin du guidage).
+    const whole = dontKnow ? null : parseAnswer(action.text, ex.answer.kind);
+    if (whole && answersEqual(whole, ex.answer)) { s.guide = null; return tutorStep(s, model, action, skills, now); }
     // Petite question ratée : on montre la réponse de CETTE étape et l'enfant l'écrit (on reste dessus).
     return { session: s, model, messages: [child, phrase("guideWrong", L), { role: "tutor", text: `${gText(g.done, L).split(". ")[0]}. ${t(PHRASES.copyAnswer, L)}`, scene: g.askScene, kind: "hint" }], events: [] };
   }
@@ -277,7 +280,7 @@ export function tutorStep(session: Session, model: Model, action: Action, skills
   const k = guided
     ? { msgs: guideStart(ex, L), hintIndex: session.hintIndex }
     : keepOnExercise(ex, session.hintIndex, dontKnow, solutionShown, L);
-  const s = guided ? withGuide(r.session) : r.session;
+  const s = r.session; // (guide posé plus bas : r.session.exercise peut être null si la séance vient de finir)
   s.retry = { exercise: s.exercise, skillId: s.skillId, hintIndex: s.hintIndex, phase: s.phase, messages: deferred };
   s.exercise = ex; s.skillId = session.skillId ?? ex.skillId; s.hintIndex = k.hintIndex; s.phase = "running";
   if (guided) { s.guide = { step: 0, exerciseId: ex.id }; s.guideUsed = ex.id; }

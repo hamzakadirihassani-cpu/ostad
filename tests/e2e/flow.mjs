@@ -80,9 +80,14 @@ while (n++ < 60) {
   if (await page.getByTestId("summary").count()) break;
   // Réponse fausse : la même question revient ; après la solution, l'enfant écrit la bonne réponse.
   const pr = await prompt(); const again = pr === last; if (again) stayed++; last = pr;
-  const an = again && await page.locator(".history-log ol li").count() ? solve(pr, true) : solve(pr);
-  if (process.env.DEBUG) console.log("  ", pr.slice(0, 60), "→", an);
-  await answer(an);
+  // Après la correction (écrite ou guidée au tableau), l'enfant donne la bonne réponse.
+  const an = again && (await page.locator(".history-log ol li").count() || stayed > 1) ? solve(pr, true) : solve(pr);
+  let an2 = an;
+  if (again && stayed > 1 && /je ne sais pas/.test(an)) { // exercice illisible pour le test (figure) : recopier la correction affichée
+    const fr = ((await page.locator(".history-log").textContent()) ?? "").match(/(\d+)\/(\d+)/g); if (fr) an2 = fr.at(-1);
+  }
+  if (process.env.DEBUG) console.log("  ", pr.slice(0, 60), "→", an2);
+  await answer(an2);
   await page.waitForTimeout(150);
 }
 if (!(await page.getByText(/parcours personnalisé est prêt/).count())) fail("évaluation initiale non terminée"); else log(`évaluation initiale terminée (${n - 1} réponses)`);
@@ -181,7 +186,14 @@ function solve(p, ok = false) {
   if ((x = p.match(/(\d+) paquets de (\d+)/))) return String(+x[1] * +x[2]);
   if ((x = p.match(/partage équitablement (\d+) \S+ entre (\d+)/))) return ok ? String(+x[1] / +x[2]) : "je ne sais pas";
   if ((x = p.match(/(\d+)\s*…\s*(\d+)/))) return +x[1] < +x[2] ? "<" : +x[1] > +x[2] ? ">" : "=";
-  if ((x = p.match(/nombre (\d+), quel est le chiffre des (\w+)/))) { const dd = x[1].padStart(3, "0"); return x[2] === "centaines" ? dd[0] : x[2] === "dizaines" ? dd[1] : dd[2]; }
+  if ((x = p.match(/nombre ([\d ]+), quel est le chiffre des ([\wé ]+?) \?/))) {
+    const PL = ["unités", "dizaines", "centaines", "unités de mille", "dizaines de mille", "centaines de mille", "unités de millions", "dizaines de millions", "centaines de millions"];
+    const d = x[1].replace(/ /g, ""); return d[d.length - 1 - PL.indexOf(x[2])];
+  }
+  if ((x = p.match(/Combien de dizaines dans (\d+)/))) return String(Math.floor(+x[1] / 10));
+  if ((x = p.match(/Combien d'unités dans (\d+)/))) return String(+x[1] % 10);
+  if ((x = p.match(/(\d+) m (\d+) cm/))) return String(+x[1] * 100 + +x[2]);
+  if ((x = p.match(/(\d+) billet\(s\) de 20 DH, (\d+) pièce\(s\) de 5 DH et (\d+)/))) return String(+x[1] * 20 + +x[2] * 5 + +x[3]);
   return "je ne sais pas";
 }
 function wrong(p) {

@@ -236,6 +236,7 @@ table.skills td, table.skills th { padding: 9px 6px; border-bottom: 1px solid va
 .frac .ans-box { min-height: 48px; }
 .frac-bar { width: 120px; height: 4px; border-radius: 2px; background: var(--navy); }
 .keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.keys .key-wide { grid-column: 1 / -1; }
 .key { min-height: 54px; font-size: 24px; font-weight: 800; border-radius: 16px; border: 0; background: var(--cream-2); color: var(--navy); transition: transform .08s, background .2s; }
 .key:active { transform: scale(.95); }
 .key:hover:not(:disabled) { background: #ece2d0; }

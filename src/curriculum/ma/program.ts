@@ -1,4 +1,5 @@
 import type { Program, Skill } from "../types";
+import { UPPER_SKILLS } from "./upper";
 
 /**
  * Programme marocain — enseignement primaire.
@@ -177,7 +178,7 @@ const skills: Skill[] = [
   {
     id: "ma.math.num.place_value_1000",
     subject: "math",
-    grade: 3,
+    grade: 2,
     chapter: "Nombres",
     title: { fr: "Centaines, dizaines, unités (jusqu'à 999)", ar: "المئات والعشرات والوحدات (إلى 999)" },
     objective: { fr: "Décomposer un nombre à trois chiffres.", ar: "تفكيك عدد من ثلاثة أرقام." },
@@ -213,7 +214,7 @@ const skills: Skill[] = [
   {
     id: "ma.math.mul.tables",
     subject: "math",
-    grade: 3,
+    grade: 2,
     chapter: "Multiplication",
     title: { fr: "Tables de multiplication de 2 à 9", ar: "جداول الضرب من 2 إلى 9" },
     objective: { fr: "Restituer rapidement les produits des tables de 2 à 9.", ar: "استحضار نواتج جداول الضرب من 2 إلى 9 بسرعة." },
@@ -318,6 +319,7 @@ const skills: Skill[] = [
     },
     realLifeExample: { fr: "Une pizza coupée en 4 parts égales : tu en manges 1, tu as mangé 1/4.", ar: "بيتزا مقسمة إلى 4 أجزاء متساوية، أكلت جزءا واحدا: أكلت 1/4." },
   },
+  ...UPPER_SKILLS,
 ];
 
 export const MA_PRIMARY: Program = {
@@ -352,6 +354,46 @@ export const MA_PRIMARY: Program = {
       accessed: "2026-11-28",
     },
     {
+      id: "men-minhaj-2021-competences",
+      title: "Curriculum primaire 2021 — compétences de fin d'année en mathématiques (1re à 6e)",
+      publisher: "Ask Maeve (résumé d'une copie du document du MEN — source secondaire)",
+      url: "https://www.ask-maeve.com/ar/summary/education/education-curricula/2021-prghaithcom-pdf-mef9yo/",
+      locator: "pp. 289–291 (pages du document original citées par le résumé)",
+      accessed: "2026-11-30",
+    },
+    {
+      id: "men-minhaj-2021-g2",
+      title: "Curriculum primaire 2021 — répartition annuelle des mathématiques, 2e année",
+      publisher: "Ask Maeve (résumé d'une copie du document du MEN — source secondaire)",
+      url: "https://www.ask-maeve.com/ar/summary/education/education-curricula/2021-prghaithcom-pdf-mef9yo/",
+      locator: "pp. 305–306 : tables, m/cm, g/kg, l/cl, heure, monnaie",
+      accessed: "2026-11-30",
+    },
+    {
+      id: "men-minhaj-2021-g4",
+      title: "Curriculum primaire 2021 — mathématiques 4e année, mesure",
+      publisher: "Ask Maeve (résumé d'une copie du document du MEN — source secondaire)",
+      url: "https://www.ask-maeve.com/ar/summary/education/education-curricula/2021-prghaithcom-pdf-mef9yo/",
+      locator: "p. 316 : aires (carré, rectangle), capacités, échelle, conversions de durées",
+      accessed: "2026-11-30",
+    },
+    {
+      id: "men-minhaj-2021-g5",
+      title: "Curriculum primaire 2021 — programme de mathématiques, 5e année",
+      publisher: "Ask Maeve (résumé d'une copie du document du MEN — source secondaire)",
+      url: "https://www.ask-maeve.com/ar/summary/education/education-curricula/2021-prghaithcom-pdf-mef9yo/",
+      locator: "pp. 319–323 : grands nombres, décimaux, PPCM/PGCD, puissances, fractions, pourcentage, aires",
+      accessed: "2026-11-30",
+    },
+    {
+      id: "men-minhaj-2021-g6",
+      title: "Curriculum primaire 2021 — programme de mathématiques, 6e année",
+      publisher: "Ask Maeve (résumé d'une copie du document du MEN — source secondaire)",
+      url: "https://www.ask-maeve.com/ar/summary/education/education-curricula/2021-prghaithcom-pdf-mef9yo/",
+      locator: "pp. 326–331 : décimaux, vitesse moyenne, volume du cube et du pavé, angles",
+      accessed: "2026-11-30",
+    },
+    {
       id: "men-minhaj-2021-extrait-1ap",
       title: "Curriculum primaire 2021 — Maths 1P, extrait pp. 295–300",
       publisher: "Copie en ligne (Calaméo) d'un extrait du document du MEN — non vérifiée sur l'original",
@@ -371,7 +413,8 @@ export const MA_PRIMARY: Program = {
       id: "men-minhaj-2021",
       title: "المنهاج الدراسي للتعليم الابتدائي — صيغة منقحة (يوليوز 2021)",
       publisher: "Ministère de l'Éducation nationale (Maroc)",
-      locator: "NON ENCORE CONSULTÉ — copie officielle à obtenir (men.gov.ma ou académie régionale)",
+      url: "https://www.men.gov.ma/Ar/Documents/NCurrPrim29072020.pdf",
+      locator: "NON ENCORE CONSULTÉ — téléchargement impossible depuis notre environnement ; copie officielle à obtenir (men.gov.ma ou académie régionale)",
       accessed: ACCESSED,
     },
   ],

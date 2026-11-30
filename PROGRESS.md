@@ -53,3 +53,12 @@
 - Le site de l'ancien compte avait disparu (404 sur oustadia.netlify.app). Le site actuel a été renommé « oustadia » : https://oustadia.netlify.app ; https://oustadia-ma.netlify.app redirige (301) vers lui. E2E complet + voix naturelle sur le lien rétabli : SUCCÈS.
 - Salma : voix siwis + lecture expressive (prêt, testé en local). **Déploiement bloqué** : crédits Netlify épuisés jusqu'au 21/12/2026 (trop de déploiements). Voix masculine à améliorer.
 - Version arabe complète de la plateforme (audit automatique : 0 texte français en arabe et darija). Reste : images des personnages avec étiquettes latines.
+
+## 2026-11-30 — Programme complet 1re → 6e
+- 43 compétences de maths (17 → 43), toutes les années remplies : 1AP 9, 2AP 6, 3AP 6, 4AP 9, 5AP 7, 6AP 6. Nouveaux domaines : mesures, géométrie (périmètre, aires, volume, angles), proportionnalité (unité, pourcentage, vitesse), décimaux, fractions (+, ×), PGCD/PPCM, premiers.
+- Moteur : module `engine/upper.ts` (26 générateurs, solveurs indépendants, 33 erreurs typiques) ; réponse « décimale » (touche virgule) ; fractions égales acceptées (2/4 = 1/2).
+- Correction guidée : le bon résultat final donné directement est accepté.
+- Placement par année revu d'après les compétences de fin d'année (pp. 289–291) : nombres jusqu'à 999 et tables en 2AP.
+- Toujours `aligned_secondary` : pages lues dans un résumé du document ; PDF officiel non téléchargeable d'ici.
+- Dossier Ministère (Claude Docs) : couverture par année, fiabilité, pédagogie, protection, écarts, demandes.
+- Prix : toujours en attente (stash « proposition-prix »).

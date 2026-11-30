@@ -64,7 +64,8 @@ describe("lecture des réponses de l'enfant", () => {
   });
   it("égalité des réponses", () => {
     expect(answersEqual({ kind: "integer", value: 3 }, { kind: "integer", value: 3 })).toBe(true);
-    expect(answersEqual({ kind: "fraction", num: 2, den: 4 }, { kind: "fraction", num: 1, den: 2 })).toBe(false);
+    expect(answersEqual({ kind: "fraction", num: 2, den: 4 }, { kind: "fraction", num: 1, den: 2 })).toBe(true); // fractions égales acceptées
+    expect(answersEqual({ kind: "fraction", num: 3, den: 4 }, { kind: "fraction", num: 1, den: 2 })).toBe(false);
   });
 });
 

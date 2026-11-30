@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { pick, trError, type UiLang } from "@/lib/i18n";
+import { UPPER_MISCONCEPTIONS } from "@/engine/upper";
 
 type Report = {
   child: { id: string; name: string; grade: number; lang: string };
@@ -30,7 +31,7 @@ const MIS = (L: Tx): Record<string, string> => ({
   counted_one_group: L("Ne compte qu'un seul groupe", "يعد مجموعة واحدة فقط"), added_instead_sub: L("Ajoute au lieu d'enlever", "يضيف بدل أن ينقص"), gave_removed: L("Donne ce qui est enlevé", "يعطي ما أُزيل"), ignored_removal: L("Oublie d'enlever", "ينسى الإزالة"), counting_slip: L("Erreur de comptage", "خطأ في العد"),
 });
 const ALERT = (L: Tx): Record<string, string> => ({ self_harm: L("Propos inquiétants (mal-être)", "كلام مقلق (ضيق نفسي)"), abuse: L("Propos évoquant des violences", "كلام يدل على العنف"), bullying: L("Propos évoquant du harcèlement", "كلام يدل على التنمر"), distress: L("Peur ou tristesse exprimée", "تعبير عن خوف أو حزن") });
-const CHAPTER: Record<string, string> = { Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور" };
+const CHAPTER: Record<string, string> = { Nombres: "الأعداد", "Opérations": "العمليات", Multiplication: "الضرب", Division: "القسمة", Fractions: "الكسور", Mesures: "القياس", "Géométrie": "الهندسة", "Proportionnalité": "التناسبية", "Nombres décimaux": "الأعداد العشرية" };
 const FOCUS: Record<string, string> = { "Remise à niveau": "استدراك", "Nouvelle notion": "درس جديد", Consolidation: "تثبيت", "Entraînement + vérification": "تمرين + تحقق", "Révision de la semaine": "مراجعة الأسبوع" };
 const NAMES: Record<string, string> = {};
 
@@ -104,7 +105,7 @@ export function ParentDashboard({ childId, lang = "fr" }: { childId: string; lan
                 {r.recommendations.map((x, i) => <div key={x.skill} className="row-item"><span>{tt(x.title)}</span><span className={`st ${i === 0 ? "st-gap" : "st-fragile"}`}>{i === 0 ? L("Priorité", "أولوية") : L("À renforcer", "للتقوية")}</span></div>)}
                 {r.sessions.length > 0 && <div className="row-item"><span>{L("Compte rendu de la dernière séance", "تقرير آخر حصة")}</span><a className="st st-mastered" href="#comptes-rendus">{L("Disponible", "متوفر")}</a></div>}
                 <h3 style={{ marginTop: 18 }}>{L("Difficultés repérées", "صعوبات تم رصدها")}</h3>
-                {r.misconceptions.length === 0 ? <p className="muted">{L("Aucune erreur récurrente pour l'instant.", "لا توجد أخطاء متكررة حاليا.")}</p> : <ul>{r.misconceptions.map((m) => <li key={m.misconception}>{MIS(L)[m.misconception] ?? m.misconception} <span className="muted">({m.n}×)</span></li>)}</ul>}
+                {r.misconceptions.length === 0 ? <p className="muted">{L("Aucune erreur récurrente pour l'instant.", "لا توجد أخطاء متكررة حاليا.")}</p> : <ul>{r.misconceptions.map((m) => <li key={m.misconception}>{MIS(L)[m.misconception] ?? (UPPER_MISCONCEPTIONS[m.misconception] ? L(UPPER_MISCONCEPTIONS[m.misconception].fr, UPPER_MISCONCEPTIONS[m.misconception].ar ?? "") : m.misconception)} <span className="muted">({m.n}×)</span></li>)}</ul>}
               </div>
             </div>
           </>

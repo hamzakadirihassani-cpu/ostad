@@ -7,6 +7,7 @@
  */
 import type { Localized } from "@/curriculum/types";
 import type { Scene } from "./whiteboard";
+import { UPPER_GENERATORS, upperSolve, upperDiagnose } from "./upper";
 
 export type Answer =
   | { kind: "integer"; value: number }
@@ -14,7 +15,9 @@ export type Answer =
   | { kind: "fraction"; num: number; den: number }
   | { kind: "choice"; value: "<" | ">" | "=" }
   /** Petits : choisir le bon nombre parmi des propositions (grosses touches). */
-  | { kind: "pick"; value: number; options: number[] };
+  | { kind: "pick"; value: number; options: number[] }
+  /** Nombre décimal (au centième près). */
+  | { kind: "decimal"; value: number };
 
 export interface Exercise {
   id: string;
@@ -583,7 +586,7 @@ export function independentSolve(generator: string, d: Record<string, number>): 
     case "fraction_shape":
       return { kind: "fraction", num: d.num, den: d.den };
     default:
-      return null;
+      return upperSolve(generator, d);
   }
 }
 
@@ -594,7 +597,8 @@ export function answersEqual(x: Answer, y: Answer): boolean {
     case "choice": return x.value === (y as typeof x).value;
     case "pick": return x.value === (y as typeof x).value;
     case "qr": return x.quotient === (y as typeof x).quotient && x.remainder === (y as typeof x).remainder;
-    case "fraction": return x.num === (y as typeof x).num && x.den === (y as typeof x).den;
+    case "fraction": { const z = y as typeof x; return z.den > 0 && x.den > 0 && x.num * z.den === z.num * x.den; } // fractions égales (2/4 = 1/2)
+    case "decimal": return Math.round(x.value * 100) === Math.round((y as typeof x).value * 100);
   }
 }
 
@@ -639,6 +643,7 @@ export function generateExercise(skillId: string, generator: string, difficulty:
   throw new Error(`Impossible de générer un exercice valide pour ${generator}`);
 }
 
+Object.assign(GENERATORS, UPPER_GENERATORS);
 export const GENERATOR_IDS = Object.keys(GENERATORS);
 
 const FROM_DATA: Record<string, (a: number, b: number) => Body> = {
@@ -681,6 +686,10 @@ export function parseAnswer(raw: string, expectedKind: Answer["kind"]): Answer |
     const m = s.match(/^(\d+)\s*(\/|sur|على|من)\s*(\d+)$/);
     return m ? { kind: "fraction", num: Number(m[1]), den: Number(m[3]) } : null;
   }
+  if (expectedKind === "decimal") {
+    const m = s.replace(/\s/g, "").match(/^(\d+)(?:[,.٫](\d{1,3}))?$/);
+    return m ? { kind: "decimal", value: Number(`${m[1]}.${m[2] ?? "0"}`) } : null;
+  }
   const nums = s.match(/\d+/g)?.map(Number) ?? [];
   if (expectedKind === "qr") {
     if (nums.length >= 2) return { kind: "qr", quotient: nums[0], remainder: nums[1] };
@@ -693,6 +702,8 @@ export function parseAnswer(raw: string, expectedKind: Answer["kind"]): Answer |
 
 /** Détecte l'erreur typique derrière une mauvaise réponse. */
 export function diagnoseError(ex: Exercise, given: Answer): Misconception | null {
+  const up = upperDiagnose(ex, given);
+  if (up !== undefined) return up;
   const { a, b } = ex.data;
   if (given.kind === "integer" && ex.answer.kind === "integer") {
     const v = given.value;

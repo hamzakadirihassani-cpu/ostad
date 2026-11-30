@@ -292,3 +292,23 @@ describe("l'explication ne donne jamais la réponse de l'exercice", () => {
     expect(reusesExplanationExample({ data: { a: 42, b: 6 } } as never, div)).toBe(true);
   });
 });
+
+describe("correction guidée : le résultat final direct est accepté", () => {
+  it("pendant le guidage, la bonne réponse de l'exercice entier fait passer à la suite", () => {
+    let done = 0;
+    for (let seed = 1; seed <= 40 && done < 5; seed++) {
+      const s = createSession({ id: "g", childId: "c", mode: "lesson", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed });
+      let r = tutorStep(s, {}, { type: "start", skillId: "ma.math.div.exact" }, skills, t0);
+      if (!r.session.exercise?.guide?.length) continue;
+      const id = r.session.exercise.id;
+      r = tutorStep(r.session, r.model, { type: "hint" }, skills, t0);
+      if (!r.session.guide) continue;
+      const ans = r.session.exercise!.answer; if (ans.kind !== "integer" || r.session.exercise!.guide![0].answer === ans.value) continue;
+      r = tutorStep(r.session, r.model, { type: "answer", text: String(ans.value) }, skills, t0);
+      expect(r.session.guide).toBeFalsy();
+      expect(r.session.exercise?.id).not.toBe(id);
+      done++;
+    }
+    expect(done).toBeGreaterThan(0);
+  });
+});

@@ -26,6 +26,9 @@ Règle : aucun contenu n'est présenté comme « programme officiel » sans sour
 - Seules des copies sur des sites tiers (tarbawya.com, mostajadat-alwadifa.com) ont été trouvées ; elles ne sont pas des sources officielles et la page consultée ne contenait pas le document.
 - **Action requise (humaine) :** obtenir la copie officielle (men.gov.ma, AREF ou inspection) et passer chaque compétence en `verified_official` avec la page.
 
+### `men-minhaj-2021-competences`, `-g2`, `-g4`, `-g5`, `-g6` — résumé consulté, utilisé (2026-11-30)
+Résumé Ask Maeve d'une copie du curriculum 2021, avec les numéros de page du document original : compétences de fin d'année pp. 289–291 ; 2e année pp. 305–306 ; mesure 4e p. 316 ; 5e pp. 319–323 ; 6e pp. 326–331 ; matrice pp. 333–346. Source secondaire : les 26 compétences ajoutées restent `aligned_secondary`. Le programme détaillé de 3e manque dans le résumé ; le tableau de 4e y paraît mêlé à la 5e : on s'appuie alors sur les compétences de fin d'année. Le PDF officiel (men.gov.ma/Ar/Documents/NCurrPrim29072020.pdf) n'a pas pu être téléchargé (connexion coupée).
+
 ## Points ouverts
 1. **Année de chaque compétence** : placement actuel fondé sur la pratique courante des manuels ; à confirmer.
 2. **Langue d'enseignement des mathématiques** : marquée `ar` ; à vérifier avec la loi-cadre 51-17 (alternance linguistique) et son application réelle par niveau. L'application affiche les énoncés en arabe ou en français et les explications aussi en darija.
