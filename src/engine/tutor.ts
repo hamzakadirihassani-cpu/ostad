@@ -138,6 +138,13 @@ const PHRASES = {
   placementDone: { fr: "Merci, j'ai ce qu'il faut pour préparer ton parcours personnalisé !", ar: "شكرا، لدي ما يكفي لإعداد مسارك الشخصي!", darija: "شكرا، عندي داكشي اللي خاصني باش نوجد ليك المسار ديالك!" },
 } satisfies Record<string, Localized | Localized[]>;
 
+/** Phrases de réaction toutes faites (félicitation, « pas tout à fait »…) que l'IA peut remplacer par une réaction personnalisée. */
+const REACTION_KEYS = ["praise", "praiseWithHints", "streak3", "streak5", "wrong", "retryOk", "guideOk", "guideWrong", "lookBoard", "placementNext"] as const;
+const STOCK = new Map<string, string>();
+for (const k of REACTION_KEYS) for (const v of ([] as Localized[]).concat(PHRASES[k] as Localized | Localized[])) for (const L of ["fr", "ar", "darija"] as Lang[]) STOCK.set(t(v, L), k);
+/** Clé de la phrase toute faite si `text` en est une (sinon null). */
+export function stockReaction(text: string): string | null { return STOCK.get(text) ?? null; }
+
 export const DONT_KNOW = /(je (ne )?sais pas|sais pas|j'?sais pas|aucune idée|لا أعرف|لا اعرف|ما عرفتش|معرفتش|ماعرفتش|i don'?t know)/i;
 
 /* ---------- helpers ---------- */

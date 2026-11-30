@@ -68,3 +68,9 @@
 - Phrase libre pendant un exercice : l'IA reçoit tout le fil de la séance (24 derniers échanges), reconnaît une réponse ou répond puis ramène l'enfant à la prochaine petite étape, sans donner le résultat (`converseWithChild`, filtre + 2e essai si rejet). Sans IA : relance par l'indice suivant.
 - Ton : professeur enthousiaste qui félicite l'effort, variantes d'encouragements, séries (3 et 5 de suite), « ça sert dans la vraie vie » après une notion maîtrisée ; jamais « facile », pas de goûts personnels de l'IA.
 - En ligne : aucune clé IA dans Netlify → l'échange y fonctionne en mode sans IA (décision à prendre, voir la réponse au client).
+
+## 2026-11-30 — Réactions écrites par l'IA (fin de l'effet « préenregistré »)
+- Chaque réaction à une réponse (juste, fausse, série, petite question guidée) est écrite par l'IA à partir du verdict du moteur, de l'erreur détectée et du fil de la séance ; les indices et corrections restent ceux du moteur (vérifiés). Repli sur la phrase fixe si l'IA échoue, tarde (> 6 s) ou est refusée par le filtre.
+- « Explique autrement » : nouvelle explication écrite par l'IA, ancrée sur la leçon.
+- Causes trouvées de l'effet « préenregistré » : quota gratuit Gemini (5 requêtes/minute par modèle pour toute la plateforme) et filtre de sécurité Google au plus strict qui bloquait des félicitations anodines → seuil « moyen » + attente automatique après un 429.
+- Limite : avec l'offre gratuite, 1 à 2 enfants à la fois au maximum. Pour un vrai usage : offre payante Gemini (décision du client).

@@ -147,3 +147,7 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - IA réelle (Gemini, `tests/live/converse.live.test.ts`) : 5/5 — réponse dans une phrase reconnue ; question, blocage (darija), remarque, hors sujet → réponse + question sur la prochaine étape, résultat jamais donné. Rejets observés (nombre non vérifié, « ساهل ») corrigés par le 2e essai.
 - E2E local (build de production, iPhone 13, reconnaissance vocale simulée) : `micro.mjs` SUCCÈS, `flow.mjs`, `guided.mjs`, `upper.mjs` SUCCÈS.
 - Non testé : vrai micro sur téléphone (dépend de la transcription du navigateur).
+
+## Réactions IA (2026-11-30)
+- `npm test` : 127 réussis. IA réelle (gemini-3.5-flash-lite) : `react.live` 5/5 + `converse.live` 5/5, 0,5–1,5 s par réponse. Le modèle principal gemini-3.5-flash renvoyait 429 (quota gratuit épuisé).
+- E2E local : `flow`, `micro` (réaction IA vérifiée dans la réponse de l'API), `guided` SUCCÈS.

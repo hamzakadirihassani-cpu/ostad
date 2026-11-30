@@ -4,13 +4,13 @@
  */
 import { MA_PRIMARY, getSkill } from "@/curriculum/ma/program";
 import type { Lang } from "@/curriculum/types";
-import { createSession, tutorStep, t, DONT_KNOW, type Action, type Mode, type Session, type TutorMessage } from "@/engine/tutor";
-import { exerciseFromData, parseAnswer, type Answer } from "@/engine/exercises";
+import { createSession, tutorStep, t, DONT_KNOW, stockReaction, type Action, type Mode, type Session, type TutorMessage } from "@/engine/tutor";
+import { exerciseFromData, parseAnswer, answersEqual, diagnoseError, type Answer } from "@/engine/exercises";
 import { extractSpokenAnswer } from "@/engine/spoken";
 import { level, type Model, type SkillState } from "@/engine/learner";
 import { buildStudyPlan } from "@/engine/placement";
 import { analyzeChildInput, SAFE_REPLIES } from "@/lib/safety/filter";
-import { answerFreeQuestion, converseWithChild, homeworkToGenerator, type HomeworkItem } from "@/lib/ai/tutorAi";
+import { answerFreeQuestion, converseWithChild, reactToAnswer, homeworkToGenerator, type HomeworkItem } from "@/lib/ai/tutorAi";
 import { isAiEnabled } from "@/lib/ai/client";
 import { DAILY_BUDGET_USD } from "@/lib/ai/models";
 import { newId } from "@/lib/auth";
@@ -171,6 +171,36 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
   } else action = input.action;
 
   const r = tutorStep(session, model, action, skills, now);
+  // « Explique autrement » : une nouvelle explication écrite par l'IA, ancrée sur la leçon vérifiée.
+  if (action.type === "explain_again" && session.mode !== "placement" && settings.aiEnabled && r.session.skillId && await aiSpentToday(childId) < DAILY_BUDGET_USD) {
+    const i = r.messages.findIndex((m) => m.kind === "explain");
+    if (i >= 0) {
+      const L = session.lang;
+      const ask = { fr: "Je n'ai pas compris. Explique-moi cette notion autrement, avec un nouvel exemple concret de la vie de tous les jours au Maroc, puis pose-moi une petite question pour démarrer l'exercice.", ar: "لم أفهم. اشرح لي هذا الدرس بطريقة أخرى بمثال جديد من الحياة اليومية في المغرب، ثم اطرح علي سؤالا صغيرا لأبدأ التمرين.", darija: "ما فهمتش. شرح ليا هاد الدرس بطريقة أخرى بمثال جديد من الحياة ديال كل نهار فالمغرب، ومن بعد سولني سؤال صغير باش نبدا التمرين." };
+      const res = await answerFreeQuestion({ question: t(ask, L), lang: L, skill: getSkill(r.session.skillId), exercise: r.session.exercise });
+      if (res.ai) await q.run("INSERT INTO ai_usage (child_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms, outcome, at) VALUES (?,?,?,?,?,?,?,?,?)", childId, "explain_again", res.ai.model, res.ai.inputTokens, res.ai.outputTokens, res.ai.costUsd, res.ai.latencyMs, res.source === "ai" ? "ok" : `rejected:${res.rejected}`, now.toISOString());
+      if (res.source === "ai") { r.messages[i] = { ...r.messages[i], text: res.text }; aiUsed = true; }
+    }
+  }
+  // Réaction du professeur écrite par l'IA (à partir du verdict du moteur), à la place des phrases toutes faites.
+  if (action.type === "answer" && session.mode !== "placement" && session.exercise && !DONT_KNOW.test(action.text) && settings.aiEnabled) {
+    const stock = r.messages.map((m, i) => (m.role === "tutor" && stockReaction(m.text) ? i : -1)).filter((i) => i >= 0);
+    if (stock.length && await aiSpentToday(childId) < DAILY_BUDGET_USD) {
+      const ex0 = session.exercise, g0 = session.guide && ex0.guide ? ex0.guide[session.guide.step] : null;
+      const given = parseAnswer(action.text, g0 ? "integer" : ex0.answer.kind);
+      const correct = !!given && (g0 ? (given.kind === "integer" && given.value === g0.answer) || answersEqual(parseAnswer(action.text, ex0.answer.kind) ?? given, ex0.answer) : answersEqual(given, ex0.answer));
+      const L = session.lang, LL = L === "darija" ? "ar" : L;
+      const mis = !correct && given && !g0 ? diagnoseError(ex0, given) : null;
+      const next = r.messages.filter((m, i) => m.role === "tutor" && i > stock[0] && !stock.includes(i)).slice(0, 3).map((m) => m.text);
+      const res = await reactToAnswer({ lang: L, history: session.dialog ?? [], exercise: ex0, childText: action.text, correct, misconception: mis ? t(mis.label, LL) : null, next, guideQuestion: g0 ? t(g0.ask, LL) : null, streak: r.session.correctInARow });
+      if (res.ai) await q.run("INSERT INTO ai_usage (child_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms, outcome, at) VALUES (?,?,?,?,?,?,?,?,?)", childId, "react", res.ai.model, res.ai.inputTokens, res.ai.outputTokens, res.ai.costUsd, res.ai.latencyMs, res.text ? "ok" : `rejected:${res.rejected}`, now.toISOString());
+      if (res.text) {
+        const first = r.messages[stock[0]];
+        r.messages = r.messages.map((m, i) => (i === stock[0] ? { ...first, text: res.text! } : m)).filter((_, i) => !stock.slice(1).includes(i));
+        aiUsed = true;
+      }
+    }
+  }
   await saveModel(childId, r.model);
   let summary: unknown;
   for (const e of r.events) {

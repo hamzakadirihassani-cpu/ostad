@@ -26,7 +26,8 @@ export async function callGemini(model: string, system: string, input: AiInput, 
       ...(model.startsWith("gemini-3") ? { thinkingConfig: { thinkingLevel: process.env.OSTAD_GEMINI_THINKING ?? "low" } } : {}),
       ...(opts.jsonSchema ? { responseMimeType: "application/json", responseJsonSchema: opts.jsonSchema } : {}),
     },
-    safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"].map((category) => ({ category, threshold: "BLOCK_LOW_AND_ABOVE" })),
+    // Seuil moyen : le seuil bas bloquait des félicitations anodines ; notre filtre (guard + safety) contrôle ensuite chaque texte.
+    safetySettings: ["HARM_CATEGORY_HARASSMENT", "HARM_CATEGORY_HATE_SPEECH", "HARM_CATEGORY_SEXUALLY_EXPLICIT", "HARM_CATEGORY_DANGEROUS_CONTENT"].map((category) => ({ category, threshold: "BLOCK_MEDIUM_AND_ABOVE" })),
   };
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), Number(process.env.OSTAD_AI_TIMEOUT_MS ?? 10_000));
@@ -38,8 +39,12 @@ export async function callGemini(model: string, system: string, input: AiInput, 
       signal: ctrl.signal,
     });
     const data = (await res.json().catch(() => ({}))) as GeminiResponse;
-    if (!res.ok) throw new Error(`Gemini ${res.status} ${data.error?.status ?? ""}: ${data.error?.message ?? "erreur"}`.slice(0, 300));
+    if (!res.ok) {
+      const retry = data.error?.message?.match(/retry in ([\d.]+)s/)?.[0] ?? "";
+      throw new Error(`Gemini ${res.status} ${data.error?.status ?? ""} ${retry}: ${data.error?.message ?? "erreur"}`.slice(0, 300));
+    }
     const cand = data.candidates?.[0];
+    if (process.env.DEBUG_GEMINI) console.log("GEMINI", model, cand?.finishReason, JSON.stringify(data.promptFeedback), JSON.stringify(cand?.content)?.slice(0, 200));
     const text = (cand?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim();
     const u = data.usageMetadata ?? {};
     return {

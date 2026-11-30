@@ -42,6 +42,9 @@ export interface AiResult {
 
 export interface CallOpts { maxTokens?: number; jsonSchema?: Record<string, unknown> }
 
+/** Modèles en dépassement de quota (429) → date de fin d'attente. */
+const quotaUntil = new Map<string, number>();
+
 export async function callModel(task: AiTask, system: string, input: AiInput, opts: CallOpts = {}): Promise<AiResult> {
   const provider = activeProvider();
   if (!provider) throw new Error("Aucun fournisseur IA configuré");
@@ -52,12 +55,15 @@ export async function callModel(task: AiTask, system: string, input: AiInput, op
     const fallback = process.env.OSTAD_GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite";
     let lastErr: unknown;
     for (const m of fallback && fallback !== model ? [model, fallback] : [model]) {
+      // Quota dépassé récemment sur ce modèle : on ne perd pas de temps à rappeler (réponse fixe immédiate).
+      if ((quotaUntil.get(m) ?? 0) > Date.now()) { lastErr = new Error(`429 quota (attente) ${m}`); continue; }
       try {
         const r = await callGemini(m, system, input, opts);
         return { ...r, model: m, provider, costUsd: costUsd(m, r.inputTokens, r.outputTokens), latencyMs: Date.now() - t0 };
       } catch (e) {
         lastErr = e;
         const msg = String((e as Error).message);
+        if (/429|RESOURCE_EXHAUSTED/.test(msg)) quotaUntil.set(m, Date.now() + Math.min(60, Number(msg.match(/retry in ([\d.]+)s/)?.[1] ?? 20)) * 1000);
         if (!/aborted|429|503|500|UNAVAILABLE|RESOURCE_EXHAUSTED/.test(msg)) throw e;
       }
     }

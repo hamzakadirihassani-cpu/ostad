@@ -147,6 +147,64 @@ ${hist || "(début)"}
   return { intent: "stuck", answer: null, reply: null, source: "fallback", ai: lastAi, rejected: lastReason };
 }
 
+/* ---------- Réaction personnalisée à une réponse (remplace les phrases toutes faites) ---------- */
+export interface ReactCtx {
+  lang: Lang; history: DialogLine[]; exercise: Exercise; childText: string; correct: boolean;
+  /** Erreur typique détectée par le moteur (libellé), si la réponse est fausse. */
+  misconception?: string | null;
+  /** Ce que le professeur dira juste après (indice, correction, exercice suivant) : vérifié, à ne pas répéter. */
+  next: string[];
+  /** Petite question de correction guidée en cours (la réponse porte sur elle), sinon null. */
+  guideQuestion?: string | null;
+  streak: number;
+}
+
+const REACT_SYSTEM = `${TUTOR_SYSTEM}
+Tu écris UNIQUEMENT la réaction immédiate du professeur à la réponse que l'enfant vient de donner (1 ou 2 phrases courtes, à l'oral), comme un vrai professeur qui écoute.
+- Le moteur a déjà vérifié si la réponse est juste (<verdict>) : ne le contredis jamais.
+- Juste : félicite précisément ce qu'il a fait (sa méthode, sa persévérance après une erreur, sa série de réussites) ; varie, ne reprends pas une formule déjà dite dans la discussion.
+- Faux : rassure en une phrase et nomme avec douceur ce qui s'est probablement passé (erreur détectée fournie), sans donner la bonne réponse ni le bon résultat.
+- Ne pose AUCUNE question et ne reprends pas ce que le professeur dira juste après (<suite>) : ta réaction vient avant, la suite pose la question.
+- Parle à l'enfant directement (« tu »), dans la langue demandée, sans guillemets.`;
+
+export async function reactToAnswer(ctx: ReactCtx): Promise<{ text: string | null; ai?: AiResult; rejected?: string }> {
+  if (!isAiEnabled()) return { text: null };
+  const ex = ctx.exercise;
+  const L = ctx.lang === "darija" ? "ar" : ctx.lang;
+  const hist = ctx.history.slice(-12).map((d) => `${d.role === "child" ? "Enfant" : "Professeur"} : ${d.text.slice(0, 200)}`).join("\n");
+  const user = `Langue : ${LANG_NAME[ctx.lang]}.
+Exercice : ${t(ex.prompt, L)}
+${ctx.guideQuestion ? `Petite question posée : ${ctx.guideQuestion}` : ""}
+<discussion>
+${hist || "(début)"}
+</discussion>
+<enfant>${ctx.childText.slice(0, 200)}</enfant>
+<verdict>${ctx.correct ? "JUSTE" : "FAUX"}${ctx.correct && ctx.streak >= 2 ? ` (${ctx.streak} bonnes réponses de suite)` : ""}${!ctx.correct && ctx.misconception ? ` — erreur probable : ${ctx.misconception}` : ""}</verdict>
+<suite>${ctx.next.join(" / ").slice(0, 600)}</suite>`;
+  const solved = independentSolve(ex.generator, ex.data);
+  const final = solved ? (solved.kind === "integer" || solved.kind === "pick" ? [solved.value] : solved.kind === "qr" ? [solved.quotient, solved.remainder] : solved.kind === "fraction" ? [solved.num, solved.den] : []) : [];
+  const dataNums = Object.values(ex.data);
+  const base = [...dataNums, ...extractNumbers(t(ex.prompt, L)), ...extractNumbers(ctx.childText), ...extractNumbers(ctx.next.join(" ")), ...extractNumbers(ctx.guideQuestion ?? ""), ctx.streak];
+  // Le résultat final n'est autorisé que si l'enfant vient de le trouver (pas pendant une petite question guidée).
+  const finalOk = ctx.correct && !ctx.guideQuestion;
+  const allowed = finalOk ? [...base, ...final] : base.filter((n) => !final.includes(n) || dataNums.includes(n) || extractNumbers(ctx.childText).includes(n));
+  const hidden = finalOk ? [] : final;
+  try {
+    const ai = await Promise.race([
+      callModel("rephrase", REACT_SYSTEM, { text: user }, { maxTokens: 1500 }),
+      new Promise<never>((_, rej) => setTimeout(() => rej(new Error("délai")), 6000)),
+    ]);
+    const text = (ai.text ?? "").trim().replace(/^["«]|["»]$/g, "");
+    if (ai.refused || !text) return { text: null, ai, rejected: "refus/vide" };
+    if (/\b(facile|simple)\b|سهل|ساهل|(j'|je )(adore|aime)/i.test(text)) return { text: null, ai, rejected: "ton" };
+    const v = validateTutorText(text, { allowedNumbers: allowed, hiddenAnswer: hidden });
+    if (!v.ok) return { text: null, ai, rejected: v.reason };
+    return { text, ai };
+  } catch (e) {
+    return { text: null, rejected: `erreur API: ${(e as Error).message}` };
+  }
+}
+
 /* ---------- Aide aux devoirs : lecture d'une photo ---------- */
 export const HOMEWORK_SCHEMA = {
   type: "object",

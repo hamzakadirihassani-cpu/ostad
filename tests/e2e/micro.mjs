@@ -33,6 +33,7 @@ const n = await p.locator(".board [data-obj]").count();
 const W = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix"];
 await say(`je crois qu'il y en a ${W[n]}`);
 if ((await crumb()) !== "2") fail(`« il y en a ${W[n]} » (${n}) refusé`);
+const all = await tutorLines(); console.log("réaction :", all.slice(-3).join(" | ").slice(0, 300));
 if (errors.length) fail(errors.join(" | "));
 console.log(`phrase floue → relance, même exercice ; « il y en a ${W[n]} » → accepté, Exercice 2`);
 console.log("MICRO : SUCCÈS");
