@@ -96,3 +96,29 @@ describe("séance persistée de bout en bout (sans IA)", () => {
     expect(await q.all("SELECT * FROM children WHERE id = ?", otherChild)).toHaveLength(1);
   });
 });
+
+describe("micro : phrases et nombres en lettres", () => {
+  const U = ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf", "dix", "onze", "douze", "treize", "quatorze", "quinze", "seize"];
+  const T = ["", "", "vingt", "trente", "quarante", "cinquante", "soixante"];
+  const fr = (n: number): string => n < 17 ? U[n] : n < 20 ? `dix-${U[n - 10]}` : n < 70 ? `${T[Math.floor(n / 10)]}${n % 10 === 1 ? " et un" : n % 10 ? `-${U[n % 10]}` : ""}` : String(n);
+  it("« je pense que c'est … » en lettres = bonne réponse ; phrase incompréhensible = l'enfant est ramené vers l'exercice", async () => {
+    const p = (await createParent("micro@example.org", "motdepasse-solide")) as { id: string };
+    const childId = "c-micro";
+    await q.run("INSERT INTO children (id, parent_id, display_name, grade, lang, created_at) VALUES (?,?,?,?,?,?)", childId, p.id, "Nour", 3, "fr", new Date().toISOString());
+    let ok = 0;
+    for (let i = 0; i < 12 && ok < 3; i++) {
+      const s = await tutorTurn({ childId, grade: 3, mode: "lesson", lang: "fr", action: { type: "start" } });
+      const row = await q.get("SELECT state FROM tutor_sessions WHERE id = ?", s.sessionId);
+      const ex = JSON.parse(String(row!.state)).exercise;
+      const a = independentSolve(ex.generator, ex.data);
+      if ((a?.kind !== "integer" && a?.kind !== "pick") || a.value >= 70) continue;
+      const lost = await tutorTurn({ childId, sessionId: s.sessionId, grade: 3, action: { type: "message", text: "euh attends je regarde le tableau", voice: true } });
+      expect(lost.messages.some((m) => m.role === "tutor" && /pas bien compris/.test(m.text))).toBe(true);
+      expect(lost.exerciseKind).not.toBeNull(); // l'exercice continue
+      const r = await tutorTurn({ childId, sessionId: s.sessionId, grade: 3, action: { type: "message", text: `je pense que c'est ${fr(a.value)}`, voice: true } });
+      expect(r.messages.some((m) => /bravo|exact|bien|juste|correct/i.test(m.text)), `${fr(a.value)} → ${r.messages.map((m) => m.text).join(" | ")}`).toBe(true);
+      ok++;
+    }
+    expect(ok).toBeGreaterThan(0);
+  });
+});

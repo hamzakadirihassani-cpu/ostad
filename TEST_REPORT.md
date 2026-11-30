@@ -141,3 +141,9 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 - `tsc --noEmit`, `eslint src --quiet` : OK.
 - E2E (build de production local, Chromium, iPhone 13) : `flow.mjs` SUCCÈS (après adaptation du test aux nouvelles questions), `guided.mjs` SUCCÈS, `levels.mjs` SUCCÈS (1AP 9, 2AP 6, 3AP 6, 4AP 9, 5AP 7, 6AP 6 leçons), nouveau `upper.mjs` SUCCÈS (décimal à la touche virgule, durée, fraction : réponse juste → Exercice 2), `arabic-audit.mjs` : 0 texte français.
 - Non fait : déploiement (crédits Netlify épuisés), relecture par des enseignants.
+
+## Micro et échange (2026-11-30)
+- `npm test` : 128 réussis (dont `spoken.test.ts` 19 cas fr/ar/darija, test service « phrase floue → relance ; réponse en lettres → acceptée » sans IA).
+- IA réelle (Gemini, `tests/live/converse.live.test.ts`) : 5/5 — réponse dans une phrase reconnue ; question, blocage (darija), remarque, hors sujet → réponse + question sur la prochaine étape, résultat jamais donné. Rejets observés (nombre non vérifié, « ساهل ») corrigés par le 2e essai.
+- E2E local (build de production, iPhone 13, reconnaissance vocale simulée) : `micro.mjs` SUCCÈS, `flow.mjs`, `guided.mjs`, `upper.mjs` SUCCÈS.
+- Non testé : vrai micro sur téléphone (dépend de la transcription du navigateur).

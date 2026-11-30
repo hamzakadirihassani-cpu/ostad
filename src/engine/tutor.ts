@@ -58,6 +58,8 @@ export interface Session {
   guide?: { step: number; exerciseId: string } | null;
   guideUsed?: string | null;
   retry?: { exercise: Exercise | null; skillId: string | null; hintIndex: number; phase: Session["phase"]; messages: TutorMessage[] } | null;
+  /** Fil de la discussion (derniers échanges), donné à l'IA pour qu'elle comprenne le contexte. */
+  dialog?: { role: "child" | "tutor"; text: string }[];
 }
 
 export interface StepResult {
@@ -82,21 +84,34 @@ export function t(l: Localized, lang: Lang): string {
 }
 
 const PHRASES = {
-  hello: { fr: "Bonjour ! Je suis ton professeur virtuel : je suis une intelligence artificielle. Aujourd'hui on travaille ensemble :", ar: "مرحبا! أنا معلمك الافتراضي: أنا ذكاء اصطناعي. اليوم سنعمل معا على:", darija: "السلام! أنا الأستاذ الافتراضي ديالك: أنا ذكاء اصطناعي. اليوم غادي نخدمو مع بعض على:" },
+  hello: { fr: "Bonjour ! Je suis ton professeur virtuel : je suis une intelligence artificielle. Je suis très content de travailler avec toi ! Aujourd'hui, on part à la découverte de :", ar: "مرحبا! أنا معلمك الافتراضي: أنا ذكاء اصطناعي. أنا سعيد جدا بالعمل معك! اليوم سنكتشف معا:", darija: "السلام! أنا الأستاذ الافتراضي ديالك: أنا ذكاء اصطناعي. فرحان بزاف باش نخدمو مع بعض! اليوم غادي نكتاشفو:" },
   review: { fr: "On commence par une petite révision de ce que tu as appris :", ar: "نبدأ بمراجعة قصيرة لما تعلمته:", darija: "نبداو بمراجعة صغيرة ديال داكشي اللي تعلمتي:" },
   praise: [
     { fr: "Exact ! Tu as bien raisonné.", ar: "صحيح! فكرت جيدا.", darija: "صحيح! فكرتي مزيان." },
-    { fr: "Bravo, c'est juste. Tu peux m'expliquer comment tu as fait ?", ar: "أحسنت، الجواب صحيح. هل تشرح لي كيف فعلت؟", darija: "برافو، صحيح. تقدر تشرح ليا كيفاش درتي؟" },
-    { fr: "Correct. Ta méthode fonctionne, continue comme ça.", ar: "صحيح. طريقتك ناجحة، واصل هكذا.", darija: "صحيح. الطريقة ديالك خدامة، كمل هكا." },
+    { fr: "Bravo, c'est juste ! Ton cerveau travaille vraiment bien aujourd'hui.", ar: "أحسنت، صحيح! دماغك يشتغل بشكل رائع اليوم.", darija: "برافو، صحيح! الراس ديالك خدام مزيان اليوم." },
+    { fr: "Correct ! Ta méthode fonctionne, continue comme ça.", ar: "صحيح! طريقتك ناجحة، واصل هكذا.", darija: "صحيح! الطريقة ديالك خدامة، كمل هكا." },
+    { fr: "Oui, c'est juste ! Tu deviens un vrai champion des maths.", ar: "نعم، صحيح! أصبحت بطلا حقيقيا في الرياضيات.", darija: "إيه، صحيح! وليتي بطل ديال الرياضيات." },
+    { fr: "Bien joué ! Tu as pris le temps de réfléchir, et ça a payé.", ar: "أحسنت! أخذت وقتك للتفكير، ونجحت.", darija: "مزيان بزاف! خديتي الوقت ديالك تفكر، وجات معاك." },
+    { fr: "Exactement ! J'adore ta façon de chercher.", ar: "بالضبط! تعجبني طريقتك في البحث.", darija: "هو هداك! عجباتني الطريقة باش كتقلب." },
+    { fr: "Super, c'est la bonne réponse ! On continue l'aventure ?", ar: "رائع، هذا هو الجواب الصحيح! نواصل المغامرة؟", darija: "زوين، هادا هو الجواب الصحيح! نكملو المغامرة؟" },
+    { fr: "Juste ! Tu vois, quand on s'applique, on y arrive.", ar: "صحيح! أرأيت؟ عندما نجتهد ننجح.", darija: "صحيح! شفتي؟ ملي كنتركزو كنوصلو." },
   ],
+  streak3: { fr: "3 bonnes réponses de suite ! Tu es en pleine forme 🔥", ar: "3 أجوبة صحيحة متتالية! أنت في قمة التركيز 🔥", darija: "3 ديال الأجوبة صحاح مورا بعضياتهم! راك فالفورمة 🔥" },
+  streak5: { fr: "5 de suite ! Je suis fier de toi, tu travailles comme un grand 🌟", ar: "5 متتالية! أنا فخور بك، تعمل كالكبار 🌟", darija: "5 مورا بعضياتهم! أنا فرحان بيك، كتخدم بحال الكبار 🌟" },
   praiseWithHints: { fr: "C'est juste ! Les indices t'ont aidé : la prochaine fois, essaie d'abord seul.", ar: "صحيح! ساعدتك التلميحات: في المرة القادمة حاول وحدك أولا.", darija: "صحيح! التلميحات عاونوك: المرة الجاية جرب بوحدك اللول." },
-  wrong: { fr: "Pas tout à fait. Ce n'est pas grave, les erreurs servent à apprendre. Réfléchissons :", ar: "ليس تماما. لا بأس، الأخطاء تساعدنا على التعلم. لنفكر:", darija: "ماشي بالضبط. ماشي مشكل، الغلط كيعلمنا. يالله نفكرو:" },
+  wrong: [
+    { fr: "Pas tout à fait. Ce n'est pas grave, les erreurs servent à apprendre. Réfléchissons :", ar: "ليس تماما. لا بأس، الأخطاء تساعدنا على التعلم. لنفكر:", darija: "ماشي بالضبط. ماشي مشكل، الغلط كيعلمنا. يالله نفكرو:" },
+    { fr: "Presque ! Tu es sur le bon chemin. Un petit coup de pouce :", ar: "تقريبا! أنت على الطريق الصحيح. إليك مساعدة صغيرة:", darija: "قربتي! راك فالطريق الصحيح. ها واحد المساعدة صغيرة:" },
+    { fr: "Pas encore, mais j'aime que tu essaies ! Cherchons ensemble :", ar: "ليس بعد، لكن يعجبني أنك تحاول! لنبحث معا:", darija: "مازال، ولكن عجبني أنك كتجرب! يالله نقلبو مع بعض:" },
+    { fr: "Oups, pas cette fois. Même les grands mathématiciens se trompent ! Regarde :", ar: "عفوا، ليس هذه المرة. حتى كبار علماء الرياضيات يخطئون! انظر:", darija: "أوبس، ماشي هاد المرة. حتى العلماء الكبار ديال الرياضيات كيغلطو! شوف:" },
+  ],
   showSolution: { fr: "Regardons la solution ensemble, étape par étape :", ar: "لنر الحل معا خطوة بخطوة:", darija: "يالله نشوفو الحل مع بعض، خطوة بخطوة:" },
   tryAnother: { fr: "À toi : en voici un autre du même type.", ar: "دورك: إليك تمرينا آخر من النوع نفسه.", darija: "دابا نتا: ها واحد آخر بحالو." },
   probe: { fr: "Avant de continuer, vérifions une base importante :", ar: "قبل أن نكمل، لنتحقق من أساس مهم:", darija: "قبل ما نكملو، خلينا نتأكدو من واحد الأساس مهم:" },
   probeOk: { fr: "Cette base est solide. Revenons à notre notion, avec une autre explication.", ar: "هذا الأساس متين. لنعد إلى درسنا بشرح آخر.", darija: "هاد الأساس مزيان. نرجعو للدرس ديالنا بشرح آخر." },
   probeGap: { fr: "J'ai trouvé ce qui bloque ! On va d'abord bien comprendre :", ar: "وجدت ما يعيقك! سنفهم أولا جيدا:", darija: "لقيت شنو اللي حابسك! غادي نفهمو مزيان اللول:" },
-  mastered: { fr: "Tu maîtrises maintenant cette notion. On passe à la suite :", ar: "أصبحت تتقن هذا الدرس. ننتقل إلى ما يليه:", darija: "دابا راك متحكم فهاد الدرس. نمشيو للي من بعد:" },
+  mastered: { fr: "Bravo, tu maîtrises maintenant cette notion ! Tu as gagné un nouveau pouvoir en maths. On passe à la suite :", ar: "أحسنت، أصبحت تتقن هذا الدرس! ربحت قوة جديدة في الرياضيات. ننتقل إلى ما يليه:", darija: "برافو، دابا راك متحكم فهاد الدرس! ربحتي قوة جديدة فالرياضيات. نمشيو للي من بعد:" },
+  realLife: { fr: "Et ça sert dans la vraie vie :", ar: "وهذا مفيد في الحياة اليومية:", darija: "وهادشي كينفع فالحياة ديال كل نهار:" },
   returnTo: { fr: "Super, cette base est acquise. On revient à :", ar: "رائع، اكتسبت هذا الأساس. نعود إلى:", darija: "زوين، هاد الأساس ولا عندك. نرجعو لـ:" },
   notUnderstood: { fr: "Je n'ai pas compris ta réponse. Écris seulement le résultat (par exemple : 12).", ar: "لم أفهم جوابك. اكتب النتيجة فقط (مثلا: 12).", darija: "ما فهمتش الجواب ديالك. كتب غير النتيجة (مثلا: 12)." },
   noMoreHints: { fr: "Je t'ai donné tous mes indices. Essaie, ou demande-moi la solution en écrivant « je ne sais pas ».", ar: "أعطيتك كل التلميحات. حاول، أو اكتب « لا أعرف » لأريك الحل.", darija: "عطيتك كاع التلميحات. جرب، ولا كتب « ما عرفتش » باش نوريك الحل." },
@@ -105,16 +120,25 @@ const PHRASES = {
   placementIntro: { fr: "On va découvrir ton niveau en maths ! Je vais te poser quelques questions pour savoir par où commencer. Ce n'est pas une note : réponds tranquillement, et si tu ne sais pas, écris « je ne sais pas ».", ar: "لنكتشف مستواك في الرياضيات! سأطرح عليك بعض الأسئلة لأعرف من أين نبدأ. هذا ليس امتحانا: أجب بهدوء، وإذا لم تعرف اكتب « لا أعرف ».", darija: "يالله نكتاشفو المستوى ديالك فالرياضيات! غادي نسولك شي أسئلة باش نعرف منين نبداو. هادي ماشي نقطة: جاوب بالراحة، وإلا ما عرفتيش كتب « ما عرفتش »." },
   placementNext: { fr: "Merci ! Question suivante :", ar: "شكرا! السؤال التالي:", darija: "شكرا! السؤال اللي من بعد:" },
   guideIntro: { fr: "On le fait ensemble au tableau, une colonne à la fois.", ar: "لننجزه معا على السبورة، عمودا بعد عمود.", darija: "يالله نديروه مع بعض فالسبورة، عمود بعمود." },
-  guideOk: { fr: "Oui !", ar: "نعم!", darija: "إيه!" },
-  guideWrong: { fr: "Pas tout à fait. Regarde bien le tableau :", ar: "ليس تماما. انظر جيدا إلى السبورة:", darija: "ماشي بالضبط. شوف مزيان السبورة:" },
+  guideOk: [
+    { fr: "Oui !", ar: "نعم!", darija: "إيه!" },
+    { fr: "Exactement !", ar: "بالضبط!", darija: "هو هداك!" },
+    { fr: "Bien vu !", ar: "أحسنت الملاحظة!", darija: "شفتيها مزيان!" },
+    { fr: "Parfait !", ar: "ممتاز!", darija: "واعر!" },
+  ],
+  guideWrong: { fr: "Pas tout à fait, mais tu y es presque. Regarde bien le tableau :", ar: "ليس تماما، لكنك قريب جدا. انظر جيدا إلى السبورة:", darija: "ماشي بالضبط، ولكن قربتي بزاف. شوف مزيان السبورة:" },
   guideFinal: { fr: "Bravo ! Lis le résultat écrit au tableau : combien font", ar: "أحسنت! اقرأ النتيجة المكتوبة على السبورة: كم يساوي", darija: "برافو! قرا النتيجة اللي مكتوبة فالسبورة: شحال كيدير" },
   copyAnswer: { fr: "Maintenant, à toi : écris la bonne réponse.", ar: "الآن دورك: اكتب الجواب الصحيح.", darija: "دابا نتا: كتب الجواب الصحيح." },
   lookBoard: { fr: "Pas encore. Regarde bien la solution au tableau et réessaie.", ar: "ليس بعد. انظر جيدا إلى الحل على السبورة وحاول مجددا.", darija: "مازال. شوف مزيان الحل فالسبورة وعاود جرب." },
-  retryOk: { fr: "Voilà, c'est juste ! On continue.", ar: "هكذا، صحيح! نكمل.", darija: "هاهو، صحيح! نكملو." },
+  retryOk: [
+    { fr: "Voilà, c'est juste ! Tu n'as rien lâché, c'est comme ça qu'on progresse.", ar: "هكذا، صحيح! لم تستسلم، وهكذا نتقدم.", darija: "هاهو، صحيح! ما حبستيش، هكا كنتقدمو." },
+    { fr: "Bravo, tu as trouvé ! Se tromper puis corriger, c'est exactement apprendre.", ar: "أحسنت، وجدتها! أن نخطئ ثم نصحح، هذا هو التعلم.", darija: "برافو، لقيتيها! نغلطو ومن بعد نصححو، هادا هو التعلم." },
+    { fr: "Oui ! Ton effort a payé. On continue.", ar: "نعم! اجتهادك أثمر. نكمل.", darija: "إيه! التعب ديالك جاب نتيجة. نكملو." },
+  ],
   placementDone: { fr: "Merci, j'ai ce qu'il faut pour préparer ton parcours personnalisé !", ar: "شكرا، لدي ما يكفي لإعداد مسارك الشخصي!", darija: "شكرا، عندي داكشي اللي خاصني باش نوجد ليك المسار ديالك!" },
 } satisfies Record<string, Localized | Localized[]>;
 
-const DONT_KNOW = /(je (ne )?sais pas|sais pas|j'?sais pas|aucune idée|لا أعرف|لا اعرف|ما عرفتش|معرفتش|ماعرفتش|i don'?t know)/i;
+export const DONT_KNOW = /(je (ne )?sais pas|sais pas|j'?sais pas|aucune idée|لا أعرف|لا اعرف|ما عرفتش|معرفتش|ماعرفتش|i don'?t know)/i;
 
 /* ---------- helpers ---------- */
 function exerciseMessage(ex: Exercise, lang: Lang): TutorMessage {
@@ -169,7 +193,10 @@ export function createSession(p: { id: string; childId: string; mode: Mode; lang
 
 const sol = (ex: Exercise, L: Lang): TutorMessage => ({ role: "tutor", text: t(ex.prompt, L === "darija" ? "ar" : L), steps: ex.steps.map((x) => t(x, L === "darija" ? "ar" : L)), scene: ex.scene, kind: "correction" });
 const hintMsg = (ex: Exercise, i: number, L: Lang): TutorMessage => ({ role: "tutor", text: `💡 ${t(ex.hints[i], L === "darija" ? "ar" : L)}`, kind: "hint", scene: i === ex.hints.length - 1 ? ex.scene : undefined });
-const phrase = (k: keyof typeof PHRASES, L: Lang, kind: TutorMessage["kind"] = "info"): TutorMessage => ({ role: "tutor", text: t(PHRASES[k] as Localized, L), kind });
+/** Variante choisie sans hasard global (reproductible) : on tourne dans la liste. */
+let turnCounter = 0;
+const pickVar = (v: Localized | readonly Localized[], n?: number): Localized => (Array.isArray(v) ? v[(n ?? turnCounter++) % v.length] : (v as Localized));
+const phrase = (k: keyof typeof PHRASES, L: Lang, kind: TutorMessage["kind"] = "info"): TutorMessage => ({ role: "tutor", text: t(pickVar(PHRASES[k]), L), kind });
 
 /** Après une réponse fausse : indice si possible, sinon solution au tableau, puis l'enfant réécrit. */
 function keepOnExercise(ex: Exercise, hintIndex: number, dontKnow: boolean, shownSolution: boolean, L: Lang): { msgs: TutorMessage[]; hintIndex: number } {
@@ -187,7 +214,7 @@ function guideStart(ex: Exercise, L: Lang): TutorMessage[] {
 function guideNext(ex: Exercise, i: number, L: Lang): TutorMessage[] {
   if (i < ex.guide!.length) return [{ role: "tutor", text: gText(ex.guide![i].ask, L), scene: ex.guide![i].askScene, kind: "hint" }];
   const op = gText(ex.prompt, L).replace(/^[^:：]*[:：]\s*/, "");
-  const text = ex.guideFinal ? `${t(PHRASES.guideOk, L)} ${gText(ex.guideFinal, L)}` : `${t(PHRASES.guideFinal, L)} ${op} ?`;
+  const text = ex.guideFinal ? `${t(pickVar(PHRASES.guideOk), L)} ${gText(ex.guideFinal, L)}` : `${t(PHRASES.guideFinal, L)} ${op} ?`;
   return [{ role: "tutor", text, scene: ex.guide!.at(-1)!.doneScene, kind: "exercise" }];
 }
 const canGuide = (s: Session) => !!s.exercise?.guide?.length && s.guideUsed !== s.exercise.id && !s.guide;
@@ -414,7 +441,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
         // Pendant un sondage : une seule chance par item, pas d'indices ; 2 réussites = base solide.
         const decided = s.probe.asked >= 2 || !ok;
         if (!decided) {
-          say(PHRASES.praise[s.attempts.length % 3], "praise");
+          say(pickVar(PHRASES.praise, s.attempts.length), "praise");
           s.exercise = newExercise(s, byId.get(skillId)!, m); s.hintIndex = 0;
           out.push(exerciseMessage(s.exercise, L));
           break;
@@ -450,12 +477,16 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
       }
 
       if (ok) {
-        say(s.hintIndex > 0 ? PHRASES.praiseWithHints : PHRASES.praise[s.attempts.length % 3], "praise");
+        say(s.hintIndex > 0 ? PHRASES.praiseWithHints : pickVar(PHRASES.praise, s.attempts.length), "praise");
         s.correctInARow++;
+        if (s.correctInARow === 3) say(PHRASES.streak3, "praise");
+        if (s.correctInARow === 5) say(PHRASES.streak5, "praise");
         s.exercisesOnSkill++;
         const mastered = level(m[skillId]) === "mastered" && s.correctInARow >= 3;
         if (mastered) {
           events.push({ type: "skill_mastered", data: { skillId } });
+          const doneSkill = byId.get(skillId);
+          if (doneSkill) { const rl = PHRASES.realLife, ex2 = doneSkill.realLifeExample; say({ fr: `${rl.fr} ${ex2.fr}`, ar: `${rl.ar} ${ex2.ar ?? ex2.fr}`, darija: `${rl.darija} ${ex2.ar ?? ex2.fr}` }, "explain"); }
           if (s.returnStack.length) {
             const back = s.returnStack.pop()!;
             s.recent[back] = [];
@@ -492,7 +523,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
         }
       }
       if (!finalAttempt) {
-        say(PHRASES.wrong);
+        say(pickVar(PHRASES.wrong, s.attempts.length));
         out.push({ role: "tutor", text: `💡 ${t(ex.hints[s.hintIndex], L === "darija" ? "ar" : L)}`, kind: "hint" });
         s.hintIndex++;
         break;

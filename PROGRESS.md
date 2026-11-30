@@ -62,3 +62,9 @@
 - Toujours `aligned_secondary` : pages lues dans un résumé du document ; PDF officiel non téléchargeable d'ici.
 - Dossier Ministère (Claude Docs) : couverture par année, fiabilité, pédagogie, protection, écarts, demandes.
 - Prix : toujours en attente (stash « proposition-prix »).
+
+## 2026-11-30 — Micro et échange avec l'enfant
+- Réponses dites au micro : nombres en lettres fr/ar/darija (« vingt-trois », « ثلاثة وعشرون », « تلاتة وعشرين », « sept reste deux », « douze virgule cinq ») et réponse dans une phrase (« je crois que c'est… ») → `engine/spoken.ts`.
+- Phrase libre pendant un exercice : l'IA reçoit tout le fil de la séance (24 derniers échanges), reconnaît une réponse ou répond puis ramène l'enfant à la prochaine petite étape, sans donner le résultat (`converseWithChild`, filtre + 2e essai si rejet). Sans IA : relance par l'indice suivant.
+- Ton : professeur enthousiaste qui félicite l'effort, variantes d'encouragements, séries (3 et 5 de suite), « ça sert dans la vraie vie » après une notion maîtrisée ; jamais « facile », pas de goûts personnels de l'IA.
+- En ligne : aucune clé IA dans Netlify → l'échange y fonctionne en mode sans IA (décision à prendre, voir la réponse au client).

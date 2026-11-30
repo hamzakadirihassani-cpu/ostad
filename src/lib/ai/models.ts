@@ -5,7 +5,7 @@
  */
 import type { Provider } from "./client";
 
-export type AiTask = "free_question" | "rephrase" | "homework_vision";
+export type AiTask = "free_question" | "converse" | "rephrase" | "homework_vision";
 
 export const PRICES: Record<string, { in: number; out: number }> = {
   "claude-opus-5-5": { in: 4, out: 20 },

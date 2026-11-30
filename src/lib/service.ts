@@ -4,12 +4,13 @@
  */
 import { MA_PRIMARY, getSkill } from "@/curriculum/ma/program";
 import type { Lang } from "@/curriculum/types";
-import { createSession, tutorStep, t, type Action, type Mode, type Session, type TutorMessage } from "@/engine/tutor";
-import { exerciseFromData, parseAnswer } from "@/engine/exercises";
+import { createSession, tutorStep, t, DONT_KNOW, type Action, type Mode, type Session, type TutorMessage } from "@/engine/tutor";
+import { exerciseFromData, parseAnswer, type Answer } from "@/engine/exercises";
+import { extractSpokenAnswer } from "@/engine/spoken";
 import { level, type Model, type SkillState } from "@/engine/learner";
 import { buildStudyPlan } from "@/engine/placement";
 import { analyzeChildInput, SAFE_REPLIES } from "@/lib/safety/filter";
-import { answerFreeQuestion, homeworkToGenerator, type HomeworkItem } from "@/lib/ai/tutorAi";
+import { answerFreeQuestion, converseWithChild, homeworkToGenerator, type HomeworkItem } from "@/lib/ai/tutorAi";
 import { isAiEnabled } from "@/lib/ai/client";
 import { DAILY_BUDGET_USD } from "@/lib/ai/models";
 import { newId } from "@/lib/auth";
@@ -69,7 +70,25 @@ const pickOptionsOf = (s: Session) => (s.exercise?.answer.kind === "pick" ? s.ex
 
 const QUESTION_RE = /\?|؟|^(pourquoi|comment|c'est quoi|qu'est-ce|explique|علاش|كيفاش|شنو|لماذا|كيف|ما هو|why|how|what)/i;
 
-export interface TurnInput { childId: string; sessionId?: string; mode?: Mode; lang?: Lang; grade: number; action: Action | { type: "message"; text: string } }
+export interface TurnInput { childId: string; sessionId?: string; mode?: Mode; lang?: Lang; grade: number; action: Action | { type: "message"; text: string; voice?: boolean } }
+
+/** Réponse reconnue → texte canonique compris par le moteur. */
+export function answerToText(a: Answer): string {
+  switch (a.kind) {
+    case "qr": return `${a.quotient} reste ${a.remainder}`;
+    case "fraction": return `${a.num}/${a.den}`;
+    case "decimal": return String(a.value).replace(".", ",");
+    default: return String(a.value);
+  }
+}
+/** Garde les derniers échanges de la séance (contexte pour l'IA). */
+function remember(s: Session, child: string | null, msgs: TutorMessage[]) {
+  const d = s.dialog ?? [];
+  if (child) d.push({ role: "child", text: child.slice(0, 300) });
+  for (const m of msgs) if (m.role === "tutor" && m.text) d.push({ role: "tutor", text: m.text.slice(0, 300) });
+  s.dialog = d.slice(-24);
+}
+const NOT_UNDERSTOOD = { fr: "Je n'ai pas bien compris. Dis-moi seulement ta réponse, par exemple « vingt-trois », ou demande un indice.", ar: "لم أفهم جيدا. قل لي جوابك فقط، مثلا « ثلاثة وعشرون »، أو اطلب تلميحا.", darija: "ما فهمتكش مزيان. قول ليا غير الجواب ديالك، بحال « تلاتة وعشرين »، ولا طلب تلميح." };
 export interface TurnOutput { sessionId: string; messages: TutorMessage[]; phase: Session["phase"]; exerciseKind: string | null; exerciseId?: string | null; aiUsed: boolean; alert?: string; progress?: { skillId: string; title: { fr: string; ar?: string }; mastery: number; done: number }; options?: number[] }
 
 export async function tutorTurn(input: TurnInput, now = new Date()): Promise<TurnOutput> {
@@ -81,7 +100,7 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
   }
   if (input.lang && input.lang !== session.lang) session.lang = input.lang;
   const model = await loadModel(childId);
-  let action: Action;
+  let action: Action | null = null;
   const pre: TutorMessage[] = [];
   let aiUsed = false;
   let alert: string | undefined;
@@ -101,8 +120,38 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       await saveSession(session);
       return { sessionId: session.id, messages: [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(block, L), kind: "info" }], phase: session.phase, exerciseKind: session.guide ? "integer" : session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
     }
-    const looksLikeAnswer = session.exercise && parseAnswer(text, session.exercise.answer.kind) !== null && !QUESTION_RE.test(text);
-    if (!looksLikeAnswer && QUESTION_RE.test(text) && session.mode !== "placement") {
+    const ex = session.exercise;
+    const expected = session.guide ? "integer" : ex?.answer.kind;
+    const isQuestion = QUESTION_RE.test(text);
+    // Réponse dite ou écrite dans une phrase (« je crois que c'est vingt-trois »).
+    const spoken = ex && expected && session.phase === "running" && !isQuestion ? extractSpokenAnswer(safety.redacted, expected, Object.values(ex.data)) : null;
+    const looksLikeAnswer = !!spoken || (!!ex && parseAnswer(text, ex.answer.kind) !== null && !isQuestion);
+    // Phrase libre pendant un exercice : l'IA lit toute la discussion, reconnaît une réponse ou ramène l'enfant vers elle.
+    if (!looksLikeAnswer && ex && session.phase === "running" && !DONT_KNOW.test(text)) {
+      const allowAi = settings.aiEnabled && await aiSpentToday(childId) < DAILY_BUDGET_USD;
+      const guideQuestion = session.guide && ex.guide ? t(ex.guide[session.guide.step]?.ask ?? ex.prompt, L === "darija" ? "ar" : L) : null;
+      const conv = allowAi ? await converseWithChild({ text: safety.redacted, lang: L, history: session.dialog ?? [], exercise: ex, skill: session.skillId ? getSkill(session.skillId) : null, guideQuestion }) : null;
+      if (conv?.ai) await q.run("INSERT INTO ai_usage (child_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms, outcome, at) VALUES (?,?,?,?,?,?,?,?,?)", childId, "converse", conv.ai.model, conv.ai.inputTokens, conv.ai.outputTokens, conv.ai.costUsd, conv.ai.latencyMs, conv.source === "ai" ? `ok:${conv.intent}` : `rejected:${conv.rejected}`, now.toISOString());
+      const understood = conv?.intent === "answer" && conv.answer && expected ? extractSpokenAnswer(conv.answer, expected, []) : null;
+      if (understood) {
+        action = { type: "answer", text: answerToText(understood) };
+        aiUsed = true;
+      } else if (conv?.reply && session.mode !== "placement") {
+        const msgs: TutorMessage[] = [{ role: "child", text: safety.redacted }, { role: "tutor", text: conv.reply, kind: "hint" }];
+        remember(session, safety.redacted, msgs.slice(1));
+        await saveSession(session);
+        return { sessionId: session.id, messages: msgs, phase: session.phase, exerciseKind: session.guide ? "integer" : ex.answer.kind, options: pickOptionsOf(session), aiUsed: true };
+      } else if (!isQuestion || session.mode === "placement") {
+        // Sans IA (ou réponse rejetée) : on ramène vers la réponse par l'indice suivant du moteur.
+        const r0 = session.mode === "placement" ? null : tutorStep(session, model, { type: "hint" }, skills, now);
+        const msgs: TutorMessage[] = [{ role: "child", text: safety.redacted }, { role: "tutor", text: t(NOT_UNDERSTOOD, L), kind: "info" }, ...(r0?.messages ?? [])];
+        const s2 = r0?.session ?? session;
+        remember(s2, safety.redacted, msgs.slice(1));
+        await saveSession(s2);
+        return { sessionId: s2.id, messages: msgs, phase: s2.phase, exerciseKind: s2.guide ? "integer" : s2.exercise?.answer.kind ?? null, options: pickOptionsOf(s2), aiUsed: false };
+      }
+    }
+    if (!looksLikeAnswer && !action && isQuestion && session.mode !== "placement") {
       // Question libre → LLM sous garde-fou, ou réponse déterministe.
       const allowAi = settings.aiEnabled && await aiSpentToday(childId) < DAILY_BUDGET_USD;
       const res = allowAi
@@ -114,10 +163,11 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       aiUsed = res.source === "ai";
       const msgs: TutorMessage[] = [{ role: "child", text: safety.redacted }, { role: "tutor", text: res.text, kind: "explain" }];
       if (session.exercise) msgs.push({ role: "tutor", text: t(session.exercise.prompt, L === "darija" ? "ar" : L), scene: session.exercise.scene, kind: "exercise" });
+      remember(session, safety.redacted, msgs.slice(1));
       await saveSession(session);
       return { sessionId: session.id, messages: msgs, phase: session.phase, exerciseKind: session.guide ? "integer" : session.exercise?.answer.kind ?? null, options: pickOptionsOf(session), aiUsed };
     }
-    action = { type: "answer", text: safety.redacted };
+    action ??= { type: "answer", text: spoken ? answerToText(spoken) : safety.redacted };
   } else action = input.action;
 
   const r = tutorStep(session, model, action, skills, now);
@@ -135,6 +185,7 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       await q.run("INSERT INTO study_plans (child_id, plan, created_at) VALUES (?,?,?) ON CONFLICT(child_id) DO UPDATE SET plan = excluded.plan, created_at = excluded.created_at", childId, JSON.stringify(plan), now.toISOString());
     }
   }
+  remember(r.session, input.action.type === "message" ? input.action.text : null, r.messages);
   await saveSession(r.session, summary);
   const sk = r.session.skillId ? getSkill(r.session.skillId) : null;
   const progress = sk ? { skillId: sk.id, title: { fr: sk.title.fr, ar: sk.title.ar }, mastery: Math.round(100 * (r.model[sk.id]?.pKnown ?? 0)), done: r.session.attempts.filter((a) => a.correct).length } : undefined;

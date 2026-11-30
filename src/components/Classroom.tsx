@@ -276,7 +276,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
     interrupt();
     const rec = new Ctor();
     rec.lang = VOICE_LANG[lang]; rec.interimResults = false;
-    rec.onresult = (e) => { const txt = e.results[0][0].transcript; void call({ type: "message", text: awaiting ? txt : `${txt} ?` }); };
+    // Phrase dite telle quelle : le serveur reconnaît une réponse (même en lettres) ou dialogue avec l'enfant.
+    rec.onresult = (e) => { const txt = e.results[0][0].transcript; setAwaiting(false); void call({ type: "message", text: txt, voice: true }); };
     rec.onend = () => setListening(false); rec.onerror = () => setListening(false);
     recRef.current = rec; setListening(true); rec.start();
   };
