@@ -85,3 +85,4 @@
 - Voix : les maths sont lues en mots avant la synthèse (`lib/voice/speech.ts`) — fr : virgule, cm², %, DH, h/min, carré ; ar : ضرب، قسمة على، زائد، ناقص، على (fractions)، فاصلة، ساعة/دقيقة، سم²، في المئة. Lecture neuronale légèrement accélérée (×1,1).
 - Introduction raccourcie (salut) : 1re question en ~24 s au lieu de ~29 s (local, avec lecture complète de la leçon).
 - Évaluation de niveau : fini le « Merci ! Question suivante » sec — encouragements variés, et réaction écrite par l'IA qui ne dit jamais si c'est juste ou faux.
+- Quota gratuit de la voix mesuré : **10 phrases par jour et par modèle** (429 « per day », attente ~9 h). Les quotas épuisés sont enregistrés en base (table `quotas`, partagée entre instances) ; `/api/tts` répond « indisponible » quand tous les modèles sont épuisés → la séance démarre directement sur la voix de secours (pas de changement de voix en cours de séance).

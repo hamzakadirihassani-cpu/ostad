@@ -60,6 +60,8 @@ CREATE INDEX IF NOT EXISTS idx_attempts_child ON attempts(child_id, at);
 CREATE INDEX IF NOT EXISTS idx_usage_child ON ai_usage(child_id, at);
 CREATE INDEX IF NOT EXISTS idx_sessions_child ON tutor_sessions(child_id, started_at);
 CREATE TABLE IF NOT EXISTS migrations (id TEXT PRIMARY KEY);
+-- Quotas des services gratuits épuisés (ex. voix : 10 phrases/jour/modèle) → date de fin, partagée entre instances.
+CREATE TABLE IF NOT EXISTS quotas (model TEXT PRIMARY KEY, until TEXT NOT NULL);
 -- Ancienne plage par défaut 08:00-20:00 trop étroite (enfant bloqué le matin) : 06:00-22:00,
 -- appliqué une seule fois et seulement aux réglages jamais modifiés par le parent.
 UPDATE child_settings SET allowed_start = '06:00', allowed_end = '22:00'

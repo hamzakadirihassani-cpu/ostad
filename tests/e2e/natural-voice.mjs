@@ -7,7 +7,7 @@ const fail = (m) => { console.error("ÉCHEC:", m); process.exit(1); };
 const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } });
 const p = await ctx.newPage(); p.setDefaultTimeout(60000);
-const errors = []; p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+const errors = []; p.on("pageerror", (e) => errors.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/status of 50[23]/.test(m.text())) errors.push(m.text()); }); // 502/503 = quota de voix épuisé (repli prévu)
 const big = []; p.on("response", (r) => { if (/\/piper\//.test(r.url())) big.push(`${r.status()} ${r.url().split("/piper/")[1]}`); });
 await p.goto(B); await p.getByRole("button", { name: /Essayer maintenant/ }).click({ force: true });
 await p.getByRole("button", { name: "3e année", exact: true }).click(); await p.waitForURL((u) => !u.search.includes("annee"));

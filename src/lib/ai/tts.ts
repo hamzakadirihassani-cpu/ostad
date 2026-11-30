@@ -6,12 +6,26 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
+import { q } from "@/lib/db";
 
 const BASE = process.env.GEMINI_API_BASE ?? "https://generativelanguage.googleapis.com/v1beta";
 export const TTS_MODEL = process.env.OSTAD_TTS_MODEL ?? "gemini-3.8-flash-lite-tts";
 /** Modèles de voix (quotas gratuits séparés), testés le 2026-11-30 : même voix (même nom) sur chacun. */
 const TTS_POOL = [...new Set([TTS_MODEL, ...(process.env.OSTAD_TTS_MODELS ?? "gemini-3.8-flash-lite-tts,gemini-2.5-flash-preview-tts,gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview").split(",").map((x) => x.trim())])];
 const ttsWait = new Map<string, number>();
+let waitsLoadedAt = 0;
+/** Recharge les quotas épuisés connus des autres instances (au plus toutes les 30 s). */
+async function loadWaits() {
+  if (Date.now() - waitsLoadedAt < 30_000) return;
+  waitsLoadedAt = Date.now();
+  try { for (const r of await q.all("SELECT model, until FROM quotas")) ttsWait.set(String(r.model), Math.max(ttsWait.get(String(r.model)) ?? 0, Date.parse(String(r.until)))); } catch { /* base indisponible : mémoire seule */ }
+}
+/** Voix neuronale utilisable maintenant (activée ET au moins un modèle avec du quota). Sinon la séance démarre sur la voix de secours. */
+export async function ttsAvailable() {
+  if (!ttsEnabled()) return false;
+  await loadWaits();
+  return TTS_POOL.some((m) => (ttsWait.get(m) ?? 0) <= Date.now());
+}
 export const VOICES = { amine: process.env.OSTAD_VOICE_AMINE ?? "Puck", salma: process.env.OSTAD_VOICE_SALMA ?? "Kore" } as const;
 
 /**
@@ -38,6 +52,7 @@ export async function synthesize(text: string, teacher: keyof typeof VOICES): Pr
   const file = path.join(cacheDir(), `${key}.wav`);
   const t0 = Date.now();
   if (fs.existsSync(file)) return { wav: fs.readFileSync(file), cached: true, model: "cache", inputTokens: 0, outputTokens: 0, ms: Date.now() - t0 };
+  await loadWaits();
   let lastErr: unknown = new Error("TTS : tous les quotas sont épuisés");
   const deadline = Date.now() + 12_000;
   for (const model of TTS_POOL) {
@@ -57,8 +72,12 @@ export async function synthesize(text: string, teacher: keyof typeof VOICES): Pr
       });
       const d = await res.json();
       if (res.status === 429) {
-        const sec = Number(String(d?.error?.message ?? "").match(/retry in ([\d.]+)s/)?.[1] ?? 0);
-        ttsWait.set(model, Date.now() + (sec > 0 && sec < 120 ? sec * 1000 : 15 * 60_000)); // quota par minute → courte attente ; par jour → 15 min
+        const msg = String(d?.error?.message ?? "");
+        const m = msg.match(/retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/);
+        const sec = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3]) : 0;
+        const until = Date.now() + (sec > 0 ? sec * 1000 : (/per day/i.test(msg) ? 6 * 3600_000 : 60_000));
+        ttsWait.set(model, until);
+        if (until - Date.now() > 120_000) await q.run("INSERT INTO quotas (model, until) VALUES (?, ?) ON CONFLICT(model) DO UPDATE SET until = excluded.until", model, new Date(until).toISOString()).catch(() => {});
         throw new Error("TTS 429 : quota atteint");
       }
       if (res.status === 503 || res.status === 404) ttsWait.set(model, Date.now() + (res.status === 404 ? 86_400_000 : 30_000));

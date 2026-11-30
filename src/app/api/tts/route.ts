@@ -1,11 +1,11 @@
 import { fail, json, rateLimit, requireChild } from "@/lib/http";
-import { synthesize, ttsEnabled, VOICES } from "@/lib/ai/tts";
+import { synthesize, ttsAvailable, ttsEnabled, VOICES } from "@/lib/ai/tts";
 import { childSettings } from "@/lib/service";
 import { q } from "@/lib/db";
 
-/** GET : la voix neuronale est-elle disponible ? */
+/** GET : la voix neuronale est-elle disponible maintenant (quota du jour restant) ? */
 export async function GET() {
-  return json({ enabled: ttsEnabled() });
+  return json({ enabled: await ttsAvailable() });
 }
 
 /** POST {childId, text, teacher} → audio/wav. Lit uniquement des textes du tuteur (déjà validés). */
