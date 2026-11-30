@@ -396,4 +396,12 @@ table.compare th, table.compare td { padding: 10px 8px; border-bottom: 1px solid
 table.compare thead th { font-size: 15px; }
 table.compare .us { background: var(--teal-soft); font-weight: 600; }
 .plan-badge-launch { background: var(--teal, #0c7f78); color: #fff; }
-.launch-offer { margin: -2px 0 8px; font-weight: 700; color: var(--teal, #0c7f78); font-size: 14px; }
+.launch-box { margin: 4px 0 12px; padding: 12px 14px; border-radius: 16px; background: var(--gold-soft); border: 2px dashed var(--gold); }
+.launch-tag { display: inline-block; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; color: #8a5a00; }
+.launch-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; margin: 2px 0; }
+.launch-price s, .launch-price strong { white-space: nowrap; }
+.launch-price s { color: var(--muted); font-size: 18px; }
+.launch-price strong { font-size: 30px; color: #14233a; }
+.launch-per { font-size: 14px; font-weight: 600; color: #14233a; }
+.launch-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; margin: 12px 0 0; padding: 12px 16px; border-radius: 16px; background: var(--gold-soft); border: 1px solid var(--gold); color: #14233a; font-weight: 700; text-decoration: none; text-align: center; }
+.launch-banner-cta { color: var(--teal); white-space: nowrap; }

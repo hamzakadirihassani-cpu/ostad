@@ -26,7 +26,11 @@ export default async function Abonnements() {
           <h3>{p.single}</h3>
           <div className="price">{p.priceS} <small className="per">{p.perMonth}</small></div>
           <p className="muted price-year">{p.yearS}</p>
-          <p className="launch-offer">{p.launch}</p>
+          <div className="launch-box" aria-label={p.launch}>
+            <span className="launch-tag">{p.launchBadge}</span>
+            <div className="launch-price"><s>{p.launchOld}</s> <strong>{p.launchNew}</strong></div>
+            <span className="launch-per">{p.launchPer}</span>
+          </div>
           <ul>{p.s.map((x) => <li key={x}>{x}</li>)}</ul>
           <Link href="/connexion" className="btn btn-teal btn-block">{p.trial}</Link>
           <button className="btn btn-block" disabled>{p.soon}</button>

@@ -14,6 +14,7 @@ export default async function Home() {
   return (
     <main className="wrap">
       <SiteHeader home />
+      <Link href="/abonnements" className="launch-banner">🎉 {t.plans.launchHome} <span className="launch-banner-cta">{t.plans.launchSee} <span className="go" aria-hidden>▶</span></span></Link>
       <section className="hero">
         <div>
           <span className="tag">★ {t.hero.tag}</span>
