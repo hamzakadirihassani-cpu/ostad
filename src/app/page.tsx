@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { currentParentId } from "@/lib/auth";
 import { SiteHeader, currentLang } from "@/components/ui/SiteHeader";
 import { pick, tr } from "@/lib/i18n";
+import { WhyOstad } from "@/components/WhyOstad";
 
 const ICONS = ["💬", "🎯", "🪜", "👨‍👩‍👧"];
 
@@ -34,6 +35,8 @@ export default async function Home() {
           <div key={h} className="feature"><span className="feature-icon" aria-hidden>{ICONS[i]}</span><div><strong>{h}</strong><span>{p}</span></div></div>
         ))}
       </section>
+
+      <WhyOstad lang={lang} />
 
       <section id="comment" className="section">
         <h2>{t.how.title}</h2>

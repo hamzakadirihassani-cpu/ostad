@@ -384,3 +384,16 @@ body:not([data-ready]) main button:not([type="submit"]) { opacity: .55; pointer-
 [dir="rtl"] .go { transform: scaleX(-1); }
 .price .per { font-size: 16px; font-weight: 600; color: var(--muted); }
 .price-year { margin: -6px 0 6px; font-size: 14px; }
+
+/* Ce qu'Ostad apporte de plus */
+.why-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 18px; }
+@media (max-width: 1100px) { .why-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 640px) { .why-grid { grid-template-columns: 1fr; } }
+.why-compare h3 { margin-top: 0; }
+.table-scroll { overflow-x: auto; }
+table.compare { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 520px; }
+table.compare th, table.compare td { padding: 10px 8px; border-bottom: 1px solid var(--line); text-align: start; vertical-align: top; }
+table.compare thead th { font-size: 15px; }
+table.compare .us { background: var(--teal-soft); font-weight: 600; }
+.plan-badge-launch { background: var(--teal, #0c7f78); color: #fff; }
+.launch-offer { margin: -2px 0 8px; font-weight: 700; color: var(--teal, #0c7f78); font-size: 14px; }

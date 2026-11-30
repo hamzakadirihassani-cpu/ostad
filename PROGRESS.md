@@ -86,3 +86,8 @@
 - Introduction raccourcie (salut) : 1re question en ~24 s au lieu de ~29 s (local, avec lecture complète de la leçon).
 - Évaluation de niveau : fini le « Merci ! Question suivante » sec — encouragements variés, et réaction écrite par l'IA qui ne dit jamais si c'est juste ou faux.
 - Quota gratuit de la voix mesuré : **10 phrases par jour et par modèle** (429 « per day », attente ~9 h). Les quotas épuisés sont enregistrés en base (table `quotas`, partagée entre instances) ; `/api/tts` répond « indisponible » quand tous les modèles sont épuisés → la séance démarre directement sur la voix de secours (pas de changement de voix en cours de séance).
+
+## 2026-11-30 — Prix validés + « Ce qu'Ostad apporte de plus »
+- Prix validés par le client : Découverte (gratuit), Essentiel 99 DH/mois ou 790 DH/an (offre de lancement : 590 DH la 1re année), Premium 199 DH/mois ou 1 590 DH/an, Famille Premium 349 DH/mois ou 2 790 DH/an (3 enfants, 40 séances partagées). Paiement en ligne pas encore ouvert.
+- Nouvelle section « Ce qu'Ostad apporte de plus » (accueil + abonnements) : 8 atouts réellement en service + comparaison avec cours particulier (100–240 DH/h, superprof.ma) et vidéos en ligne. Aucun concurrent nommé.
+- Vérifié : tsc, eslint, 129 tests, build, `flow.mjs` SUCCÈS, `arabic-audit` 0 texte français, pas de débordement sur téléphone (390 px).
