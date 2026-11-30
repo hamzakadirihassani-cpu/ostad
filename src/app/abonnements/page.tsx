@@ -20,16 +20,27 @@ export default async function Abonnements() {
           <ul>{p.d.map((x) => <li key={x}>{x}</li>)}</ul>
           <form method="post" action="/api/demo"><button className="btn btn-teal btn-block">{p.choose}</button></form>
         </div>
-        <div className="card plan featured">
+        <div className="card plan">
           <h3>{p.single}</h3>
-          <div className="price">{p.tbd}</div>
+          <div className="price">{p.priceS} <small className="per">{p.perMonth}</small></div>
+          <p className="muted price-year">{p.yearS}</p>
           <ul>{p.s.map((x) => <li key={x}>{x}</li>)}</ul>
+          <Link href="/connexion" className="btn btn-teal btn-block">{p.trial}</Link>
+          <button className="btn btn-block" disabled>{p.soon}</button>
+        </div>
+        <div className="card plan featured">
+          <span className="plan-badge">{p.popular}</span>
+          <h3>{p.premium}</h3>
+          <div className="price">{p.priceP} <small className="per">{p.perMonth}</small></div>
+          <p className="muted price-year">{p.yearP}</p>
+          <ul>{p.p.map((x) => <li key={x}>{x}</li>)}</ul>
           <Link href="/connexion" className="btn btn-gold btn-block">{p.trial}</Link>
           <button className="btn btn-block" disabled>{p.soon}</button>
         </div>
         <div className="card plan">
           <h3>{p.family}</h3>
-          <div className="price">{p.tbd}</div>
+          <div className="price">{p.priceF} <small className="per">{p.perMonth}</small></div>
+          <p className="muted price-year">{p.yearF}</p>
           <ul>{p.f.map((x) => <li key={x}>{x}</li>)}</ul>
           <Link href="/connexion" className="btn btn-teal btn-block">{p.trial}</Link>
           <button className="btn btn-block" disabled>{p.soon}</button>
