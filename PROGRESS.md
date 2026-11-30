@@ -80,3 +80,8 @@
 - Voix : voix neuronale Gemini activée en gratuit (4 modèles TTS, même nom de voix : Kore pour Salma, Puck pour Amine — français et arabe, voix d'homme en arabe comprise). Si tous les quotas sont épuisés, bascule UNE fois vers la voix de secours pour le reste de la séance (pas d'alternance). `OSTAD_TTS_NEURAL=0` la coupe.
 - Limite : quotas gratuits (par minute et par jour, non publiés pour la voix) → suffisant pour des tests et quelques élèves, pas pour un lancement.
 - Test e2e `flow.mjs` corrigé : la nuit n'était pas détectée (« 22 h » → NaN).
+
+## 2026-11-30 — Démarrage, lecture en arabe, encouragements pendant l'évaluation
+- Voix : les maths sont lues en mots avant la synthèse (`lib/voice/speech.ts`) — fr : virgule, cm², %, DH, h/min, carré ; ar : ضرب، قسمة على، زائد، ناقص، على (fractions)، فاصلة، ساعة/دقيقة، سم²، في المئة. Lecture neuronale légèrement accélérée (×1,1).
+- Introduction raccourcie (salut) : 1re question en ~24 s au lieu de ~29 s (local, avec lecture complète de la leçon).
+- Évaluation de niveau : fini le « Merci ! Question suivante » sec — encouragements variés, et réaction écrite par l'IA qui ne dit jamais si c'est juste ou faux.

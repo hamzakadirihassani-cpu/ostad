@@ -139,7 +139,7 @@ describe("séance de cours", () => {
   it("darija : explications en darija (écriture arabe), énoncés dans la langue officielle (arabe)", () => {
     const s = createSession({ id: "1", childId: "c", mode: "lesson", lang: "darija", grade: 3, maxMinutes: 30, now: t0, seed: 1 });
     const r = tutorStep(s, {}, { type: "start" }, skills, t0);
-    expect(r.messages[0].text).toContain("نخدمو مع بعض");
+    expect(r.messages[0].text).toContain("الأستاذ ديالك");
     expect(r.messages.at(-1)!.text).toMatch(/[؀-ۿ]/);
   });
 

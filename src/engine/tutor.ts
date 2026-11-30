@@ -84,7 +84,7 @@ export function t(l: Localized, lang: Lang): string {
 }
 
 const PHRASES = {
-  hello: { fr: "Bonjour ! Je suis ton professeur virtuel : je suis une intelligence artificielle. Je suis très content de travailler avec toi ! Aujourd'hui, on part à la découverte de :", ar: "مرحبا! أنا معلمك الافتراضي: أنا ذكاء اصطناعي. أنا سعيد جدا بالعمل معك! اليوم سنكتشف معا:", darija: "السلام! أنا الأستاذ الافتراضي ديالك: أنا ذكاء اصطناعي. فرحان بزاف باش نخدمو مع بعض! اليوم غادي نكتاشفو:" },
+  hello: { fr: "Bonjour ! Je suis ton professeur, une intelligence artificielle. Aujourd'hui, on découvre :", ar: "مرحبا! أنا أستاذك، ذكاء اصطناعي. اليوم نكتشف:", darija: "السلام! أنا الأستاذ ديالك، ذكاء اصطناعي. اليوم غادي نكتاشفو:" },
   review: { fr: "On commence par une petite révision de ce que tu as appris :", ar: "نبدأ بمراجعة قصيرة لما تعلمته:", darija: "نبداو بمراجعة صغيرة ديال داكشي اللي تعلمتي:" },
   praise: [
     { fr: "Exact ! Tu as bien raisonné.", ar: "صحيح! فكرت جيدا.", darija: "صحيح! فكرتي مزيان." },
@@ -118,7 +118,12 @@ const PHRASES = {
   timeUp: { fr: "On a bien travaillé ! Le temps prévu par tes parents est terminé. Faisons le bilan.", ar: "اشتغلنا جيدا! انتهى الوقت الذي حدده والداك. لنقم بالحصيلة.", darija: "خدمنا مزيان! سالا الوقت اللي حددو الواليدين ديالك. يالله نديرو الحصيلة." },
   done: { fr: "Tu as terminé tout ce qui est disponible pour ton niveau. Bravo !", ar: "أنهيت كل ما هو متاح لمستواك. أحسنت!", darija: "كملتي كلشي اللي كاين لمستواك. برافو!" },
   placementIntro: { fr: "On va découvrir ton niveau en maths ! Je vais te poser quelques questions pour savoir par où commencer. Ce n'est pas une note : réponds tranquillement, et si tu ne sais pas, écris « je ne sais pas ».", ar: "لنكتشف مستواك في الرياضيات! سأطرح عليك بعض الأسئلة لأعرف من أين نبدأ. هذا ليس امتحانا: أجب بهدوء، وإذا لم تعرف اكتب « لا أعرف ».", darija: "يالله نكتاشفو المستوى ديالك فالرياضيات! غادي نسولك شي أسئلة باش نعرف منين نبداو. هادي ماشي نقطة: جاوب بالراحة، وإلا ما عرفتيش كتب « ما عرفتش »." },
-  placementNext: { fr: "Merci ! Question suivante :", ar: "شكرا! السؤال التالي:", darija: "شكرا! السؤال اللي من بعد:" },
+  placementNext: [
+    { fr: "Merci, tu as bien pris le temps de réfléchir ! Question suivante :", ar: "شكرا، أخذت وقتك في التفكير! السؤال التالي:", darija: "شكرا، خديتي الوقت ديالك تفكر! السؤال اللي من بعد:" },
+    { fr: "Super, tu avances bien ! Question suivante :", ar: "رائع، أنت تتقدم جيدا! السؤال التالي:", darija: "زوين، راك غادي مزيان! السؤال اللي من بعد:" },
+    { fr: "Merci ! Chaque réponse m'aide à mieux te connaître. Question suivante :", ar: "شكرا! كل جواب يساعدني على معرفتك أكثر. السؤال التالي:", darija: "شكرا! كل جواب كيعاوني نعرفك مزيان. السؤال اللي من بعد:" },
+    { fr: "Bravo pour ton courage, continue comme ça ! Question suivante :", ar: "أحسنت على شجاعتك، واصل هكذا! السؤال التالي:", darija: "برافو على الشجاعة ديالك، كمل هكا! السؤال اللي من بعد:" },
+  ],
   guideIntro: { fr: "On le fait ensemble au tableau, une colonne à la fois.", ar: "لننجزه معا على السبورة، عمودا بعد عمود.", darija: "يالله نديروه مع بعض فالسبورة، عمود بعمود." },
   guideOk: [
     { fr: "Oui !", ar: "نعم!", darija: "إيه!" },
@@ -380,7 +385,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
       s.exercise = null;
       return { session: s, model: m, messages: out, events };
     }
-    if (action.type !== "start") say(PHRASES.placementNext);
+    if (action.type !== "start") say(pickVar(PHRASES.placementNext, s.attempts.length));
     s.skillId = nextId;
     s.exercise = newExercise(s, byId.get(nextId)!, m);
     out.push(exerciseMessage(s.exercise, L));

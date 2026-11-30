@@ -157,6 +157,8 @@ export interface ReactCtx {
   /** Petite question de correction guidée en cours (la réponse porte sur elle), sinon null. */
   guideQuestion?: string | null;
   streak: number;
+  /** Évaluation de niveau : ne jamais dire si c'est juste ou faux, encourager seulement. */
+  neutral?: boolean;
 }
 
 const REACT_SYSTEM = `${TUTOR_SYSTEM}
@@ -179,14 +181,14 @@ ${ctx.guideQuestion ? `Petite question posée : ${ctx.guideQuestion}` : ""}
 ${hist || "(début)"}
 </discussion>
 <enfant>${ctx.childText.slice(0, 200)}</enfant>
-<verdict>${ctx.correct ? "JUSTE" : "FAUX"}${ctx.correct && ctx.streak >= 2 ? ` (${ctx.streak} bonnes réponses de suite)` : ""}${!ctx.correct && ctx.misconception ? ` — erreur probable : ${ctx.misconception}` : ""}</verdict>
+<verdict>${ctx.neutral ? "ÉVALUATION DE NIVEAU : ne dis JAMAIS si la réponse est juste ou fausse et ne parle pas de son calcul ; remercie et encourage son effort, son calme ou son courage, en une phrase." : ctx.correct ? "JUSTE" : "FAUX"}${!ctx.neutral && ctx.correct && ctx.streak >= 2 ? ` (${ctx.streak} bonnes réponses de suite)` : ""}${!ctx.neutral && !ctx.correct && ctx.misconception ? ` — erreur probable : ${ctx.misconception}` : ""}</verdict>
 <suite>${ctx.next.join(" / ").slice(0, 600)}</suite>`;
   const solved = independentSolve(ex.generator, ex.data);
   const final = solved ? (solved.kind === "integer" || solved.kind === "pick" ? [solved.value] : solved.kind === "qr" ? [solved.quotient, solved.remainder] : solved.kind === "fraction" ? [solved.num, solved.den] : []) : [];
   const dataNums = Object.values(ex.data);
   const base = [...dataNums, ...extractNumbers(t(ex.prompt, L)), ...extractNumbers(ctx.childText), ...extractNumbers(ctx.next.join(" ")), ...extractNumbers(ctx.guideQuestion ?? ""), ctx.streak];
   // Le résultat final n'est autorisé que si l'enfant vient de le trouver (pas pendant une petite question guidée).
-  const finalOk = ctx.correct && !ctx.guideQuestion;
+  const finalOk = ctx.correct && !ctx.guideQuestion && !ctx.neutral;
   const allowed = finalOk ? [...base, ...final] : base.filter((n) => !final.includes(n) || dataNums.includes(n) || extractNumbers(ctx.childText).includes(n));
   const hidden = finalOk ? [] : final;
   try {

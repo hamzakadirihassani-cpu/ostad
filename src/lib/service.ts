@@ -183,7 +183,7 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
     }
   }
   // Réaction du professeur écrite par l'IA (à partir du verdict du moteur), à la place des phrases toutes faites.
-  if (action.type === "answer" && session.mode !== "placement" && session.exercise && !DONT_KNOW.test(action.text) && settings.aiEnabled) {
+  if (action.type === "answer" && session.exercise && !DONT_KNOW.test(action.text) && settings.aiEnabled) {
     const stock = r.messages.map((m, i) => (m.role === "tutor" && stockReaction(m.text) ? i : -1)).filter((i) => i >= 0);
     if (stock.length && await aiSpentToday(childId) < DAILY_BUDGET_USD) {
       const ex0 = session.exercise, g0 = session.guide && ex0.guide ? ex0.guide[session.guide.step] : null;
@@ -192,11 +192,12 @@ export async function tutorTurn(input: TurnInput, now = new Date()): Promise<Tur
       const L = session.lang, LL = L === "darija" ? "ar" : L;
       const mis = !correct && given && !g0 ? diagnoseError(ex0, given) : null;
       const next = r.messages.filter((m, i) => m.role === "tutor" && i > stock[0] && !stock.includes(i)).slice(0, 3).map((m) => m.text);
-      const res = await reactToAnswer({ lang: L, history: session.dialog ?? [], exercise: ex0, childText: action.text, correct, misconception: mis ? t(mis.label, LL) : null, next, guideQuestion: g0 ? t(g0.ask, LL) : null, streak: r.session.correctInARow });
+      const res = await reactToAnswer({ lang: L, history: session.dialog ?? [], exercise: ex0, childText: action.text, correct, misconception: mis ? t(mis.label, LL) : null, next, guideQuestion: g0 ? t(g0.ask, LL) : null, streak: r.session.correctInARow, neutral: session.mode === "placement" });
       if (res.ai) await q.run("INSERT INTO ai_usage (child_id, task, model, input_tokens, output_tokens, cost_usd, latency_ms, outcome, at) VALUES (?,?,?,?,?,?,?,?,?)", childId, "react", res.ai.model, res.ai.inputTokens, res.ai.outputTokens, res.ai.costUsd, res.ai.latencyMs, res.text ? "ok" : `rejected:${res.rejected}`, now.toISOString());
       if (res.text) {
         const first = r.messages[stock[0]];
-        r.messages = r.messages.map((m, i) => (i === stock[0] ? { ...first, text: res.text! } : m)).filter((_, i) => !stock.slice(1).includes(i));
+        const tail = session.mode === "placement" ? ` ${t({ fr: "Question suivante :", ar: "السؤال التالي:", darija: "السؤال اللي من بعد:" }, L)}` : "";
+        r.messages = r.messages.map((m, i) => (i === stock[0] ? { ...first, text: res.text! + tail } : m)).filter((_, i) => !stock.slice(1).includes(i));
         aiUsed = true;
       }
     }

@@ -7,6 +7,7 @@
  * Le moteur est choisi une fois et ne change jamais en cours de séance ; la voix du navigateur est
  * verrouillée par professeur et par langue (mémorisée) : c'est la même voix sur tout le cursus.
  */
+import { speechText } from "./speech";
 import type { TalkingAvatarHandle } from "@/components/TalkingAvatar";
 import { piperState, piperSynth } from "./piper";
 
@@ -156,7 +157,7 @@ export class TeacherVoice {
   }
   prefetch(text: string, teacher: "amine" | "salma", lang: VoiceLang = "fr") {
     const e = this.neural === null ? null : this.engineFor(lang, teacher);
-    if (e === "gemini" || e === "piper") void this.fetchAudio(speakable(text), teacher, e);
+    if (e === "gemini" || e === "piper") void this.fetchAudio(speechText(speakable(text), lang), teacher, e);
   }
 
   /** Niveau sonore (0..1), ou -1 si inconnu (la bouche suit alors le texte seul). */
@@ -178,7 +179,7 @@ export class TeacherVoice {
 
   /** Prononce un texte ; la promesse se résout à la fin (ou à l'interruption). */
   async speak(raw: string, lang: VoiceLang, teacher: "amine" | "salma"): Promise<void> {
-    const text = speakable(raw);
+    const text = speechText(speakable(raw), lang); // maths lues en mots (× → fois / ضرب, 3/4 → 3 sur 4 / 3 على 4…)
     if (!text) return;
     this.stopped = false;
     await this.init();
@@ -205,6 +206,7 @@ export class TeacherVoice {
           a.onloadedmetadata = () => this.avatar()?.speakTimed(text, a.duration * 1000, this.level);
           a.onended = a.onerror = () => resolve();
           a.src = url;
+          a.playbackRate = engine === "gemini" ? 1.1 : 1; // voix neuronale un peu lente : légèrement accélérée (hauteur conservée)
           a.play().catch(() => resolve());
         });
         URL.revokeObjectURL(url);
