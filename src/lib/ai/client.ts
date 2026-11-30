@@ -42,8 +42,11 @@ export interface AiResult {
 
 export interface CallOpts { maxTokens?: number; jsonSchema?: Record<string, unknown> }
 
-/** Modèles en dépassement de quota (429) → date de fin d'attente. */
+/** Modèles en dépassement de quota (429), surchargés (503) ou retirés (404) → date de fin d'attente. */
 const quotaUntil = new Map<string, number>();
+/** Modèles gratuits testés le 2026-11-30 (réponse en < 1 s, sauf gemini-3-flash-preview ~3 s, plus fin). */
+const GEMINI_POOL = (process.env.OSTAD_GEMINI_MODELS ?? "gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemini-flash-lite-latest,gemini-3-flash-preview").split(",").map((x) => x.trim());
+let rr = 0;
 
 export async function callModel(task: AiTask, system: string, input: AiInput, opts: CallOpts = {}): Promise<AiResult> {
   const provider = activeProvider();
@@ -51,10 +54,13 @@ export async function callModel(task: AiTask, system: string, input: AiInput, op
   const model = modelFor(task, provider);
   const t0 = Date.now();
   if (provider === "gemini") {
-    // Modèle principal, puis modèle de secours si surcharge (429/503) ou délai dépassé.
+    // Plusieurs modèles gratuits, chacun avec son propre quota : on les fait tourner (et on saute ceux en attente).
     const fallback = process.env.OSTAD_GEMINI_FALLBACK_MODEL ?? "gemini-3.5-flash-lite";
+    const pool = [...new Set([...(process.env.OSTAD_GEMINI_MODEL ? [model] : []), ...GEMINI_POOL, fallback])].filter(Boolean);
+    const start = rr++ % pool.length;
+    const order = task === "homework_vision" ? [model, ...pool.filter((m) => m !== model)] : [...pool.slice(start), ...pool.slice(0, start)];
     let lastErr: unknown;
-    for (const m of fallback && fallback !== model ? [model, fallback] : [model]) {
+    for (const m of order) {
       // Quota dépassé récemment sur ce modèle : on ne perd pas de temps à rappeler (réponse fixe immédiate).
       if ((quotaUntil.get(m) ?? 0) > Date.now()) { lastErr = new Error(`429 quota (attente) ${m}`); continue; }
       try {
@@ -64,7 +70,9 @@ export async function callModel(task: AiTask, system: string, input: AiInput, op
         lastErr = e;
         const msg = String((e as Error).message);
         if (/429|RESOURCE_EXHAUSTED/.test(msg)) quotaUntil.set(m, Date.now() + Math.min(60, Number(msg.match(/retry in ([\d.]+)s/)?.[1] ?? 20)) * 1000);
-        if (!/aborted|429|503|500|UNAVAILABLE|RESOURCE_EXHAUSTED/.test(msg)) throw e;
+        else if (/503|UNAVAILABLE|aborted/.test(msg)) quotaUntil.set(m, Date.now() + 30_000);
+        else if (/404|no longer available|not found/i.test(msg)) quotaUntil.set(m, Date.now() + 24 * 3600_000);
+        if (!/aborted|404|429|503|500|UNAVAILABLE|RESOURCE_EXHAUSTED|no longer available/i.test(msg)) throw e;
       }
     }
     throw lastErr;

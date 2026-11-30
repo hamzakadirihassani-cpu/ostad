@@ -151,3 +151,7 @@ Défaut supplémentaire **trouvé grâce aux appels réels et corrigé** : l'exp
 ## Réactions IA (2026-11-30)
 - `npm test` : 127 réussis. IA réelle (gemini-3.5-flash-lite) : `react.live` 5/5 + `converse.live` 5/5, 0,5–1,5 s par réponse. Le modèle principal gemini-3.5-flash renvoyait 429 (quota gratuit épuisé).
 - E2E local : `flow`, `micro` (réaction IA vérifiée dans la réponse de l'API), `guided` SUCCÈS.
+
+## IA + voix gratuites (2026-11-30)
+- `npm test` 127 réussis. IA réelle : `react.live` + `converse.live` 10/10, réponses servies par 4 modèles gratuits différents (0,6–3 s). Voix réelle : `tts.live` 4/4 (fr/ar, Salma/Amine, ~2 s par phrase).
+- E2E local (build de production) : `flow`, `micro`, `guided` SUCCÈS ; `natural-voice` : moteur « gemini » unique pendant toute la séance, aucune erreur.

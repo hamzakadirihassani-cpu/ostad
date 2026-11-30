@@ -187,6 +187,15 @@ export class TeacherVoice {
     if (engine !== "browser" && this.audio) {
       let blob = await this.fetchAudio(text, teacher, engine);
       if (!blob && !this.stopped) { this.cache.delete(`${engine}|${teacher}|${text}`); blob = await this.fetchAudio(text, teacher, engine); } // une nouvelle tentative, on garde la même voix
+      if (!blob && engine === "gemini") {
+        // Quota de la voix neuronale épuisé : on change UNE fois, et on garde la voix de secours jusqu'à la fin de la séance.
+        const premium = premiumVoice(this.voices, lang, teacher);
+        const next: Engine = premium ? "browser" : lang === "fr" && piperState(teacher).status === "ready" ? "piper" : "browser";
+        if (premium) this.premium.set(`${teacher}_${lang}`, premium);
+        this.engines.set(lang, next);
+        if (typeof document !== "undefined") document.body.dataset.voiceEngine = next;
+        if (next === "piper" && !this.stopped) blob = await this.fetchAudio(text, teacher, "piper");
+      }
       if (this.stopped) return;
       if (blob) {
         const url = URL.createObjectURL(blob);

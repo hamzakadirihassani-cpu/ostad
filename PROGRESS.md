@@ -74,3 +74,9 @@
 - « Explique autrement » : nouvelle explication écrite par l'IA, ancrée sur la leçon.
 - Causes trouvées de l'effet « préenregistré » : quota gratuit Gemini (5 requêtes/minute par modèle pour toute la plateforme) et filtre de sécurité Google au plus strict qui bloquait des félicitations anodines → seuil « moyen » + attente automatique après un 429.
 - Limite : avec l'offre gratuite, 1 à 2 enfants à la fois au maximum. Pour un vrai usage : offre payante Gemini (décision du client).
+
+## 2026-11-30 — IA et voix naturelle, en gratuit
+- IA : rotation entre 4 modèles Gemini gratuits (quotas séparés : gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-flash-lite-latest, gemini-3-flash-preview) ; modèle saturé (429), surchargé (503) ou retiré (404) sauté automatiquement.
+- Voix : voix neuronale Gemini activée en gratuit (4 modèles TTS, même nom de voix : Kore pour Salma, Puck pour Amine — français et arabe, voix d'homme en arabe comprise). Si tous les quotas sont épuisés, bascule UNE fois vers la voix de secours pour le reste de la séance (pas d'alternance). `OSTAD_TTS_NEURAL=0` la coupe.
+- Limite : quotas gratuits (par minute et par jour, non publiés pour la voix) → suffisant pour des tests et quelques élèves, pas pour un lancement.
+- Test e2e `flow.mjs` corrigé : la nuit n'était pas détectée (« 22 h » → NaN).

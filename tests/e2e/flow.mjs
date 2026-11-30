@@ -38,7 +38,7 @@ await page.getByRole("button", { name: "Ajouter un enfant" }).click();
 await page.getByText("Lancer la séance").first().waitFor();
 // Réglages par défaut gardés en journée (sinon un blocage horaire passerait inaperçu) ;
 // la nuit seulement, on élargit la plage horaire autorisée (réglage parent).
-const hourMa = Number(new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", hour: "2-digit", hour12: false }).format(new Date()));
+const hourMa = parseInt(new Intl.DateTimeFormat("fr-FR", { timeZone: "Africa/Casablanca", hour: "2-digit", hour12: false }).format(new Date()));
 if (hourMa < 6 || hourMa >= 22) await page.evaluate(async () => {
   const { children } = await (await fetch("/api/children")).json();
   await fetch(`/api/children/${children[0].id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ allowedStart: "00:00", allowedEnd: "23:59", maxMinutes: 60 }) });

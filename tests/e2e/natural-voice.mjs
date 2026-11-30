@@ -24,9 +24,10 @@ const engines = new Set([await p.evaluate(() => document.body.dataset.voiceEngin
 await p.getByRole("button", { name: /Je ne sais pas/ }).click();
 await p.waitForFunction(() => /À toi/.test(document.querySelector("[data-testid=turn]")?.textContent ?? ""), null, { timeout: 120000 });
 engines.add(await p.evaluate(() => document.body.dataset.voiceEngine));
-if (engines.size !== 1 || !engines.has("piper")) fail(`moteur(s) de voix : ${[...engines]}`);
+console.log("moteur de voix :", [...engines].join(","));
+if (engines.size !== 1 || !(engines.has("piper") || engines.has("gemini"))) fail(`moteur(s) de voix : ${[...engines]}`);
 const real = errors.filter((e) => !/favicon/.test(e));
 if (real.length) fail(real.join(" | "));
-console.log("même voix naturelle (piper) pendant toute la séance ; aucune erreur (CSP comprise)");
+console.log("même voix naturelle pendant toute la séance ; aucune erreur (CSP comprise)");
 console.log("VOIX NATURELLE : SUCCÈS");
 await b.close();

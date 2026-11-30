@@ -8,16 +8,19 @@ import path from "node:path";
 import os from "node:os";
 
 const BASE = process.env.GEMINI_API_BASE ?? "https://generativelanguage.googleapis.com/v1beta";
-export const TTS_MODEL = process.env.OSTAD_TTS_MODEL ?? "gemini-3.8-flash-tts";
-const TTS_FALLBACK = process.env.OSTAD_TTS_FALLBACK_MODEL ?? "gemini-3.8-flash-lite-tts";
+export const TTS_MODEL = process.env.OSTAD_TTS_MODEL ?? "gemini-3.8-flash-lite-tts";
+/** Modèles de voix (quotas gratuits séparés), testés le 2026-11-30 : même voix (même nom) sur chacun. */
+const TTS_POOL = [...new Set([TTS_MODEL, ...(process.env.OSTAD_TTS_MODELS ?? "gemini-3.8-flash-lite-tts,gemini-2.5-flash-preview-tts,gemini-3.8-flash-tts,gemini-3.1-flash-tts-preview").split(",").map((x) => x.trim())])];
+const ttsWait = new Map<string, number>();
 export const VOICES = { amine: process.env.OSTAD_VOICE_AMINE ?? "Puck", salma: process.env.OSTAD_VOICE_SALMA ?? "Kore" } as const;
 
 /**
- * Voix neuronale : désactivée par défaut. Le quota gratuit s'épuise en quelques phrases ; la voix
- * changerait alors en cours de séance. À activer (OSTAD_TTS_NEURAL=1) seulement avec un quota payant.
+ * Voix neuronale : active dès qu'une clé Gemini est présente (quota gratuit réparti sur plusieurs modèles).
+ * Si tous les quotas sont épuisés, le navigateur bascule une fois, pour toute la séance, sur la voix de secours.
+ * OSTAD_TTS_NEURAL=0 la désactive.
  */
 export function ttsEnabled() {
-  return Boolean(process.env.GEMINI_API_KEY) && process.env.OSTAD_TTS_NEURAL === "1" && process.env.OSTAD_TTS_DISABLED !== "1" && process.env.OSTAD_AI_DISABLED !== "1";
+  return Boolean(process.env.GEMINI_API_KEY) && process.env.OSTAD_TTS_NEURAL !== "0" && process.env.OSTAD_TTS_DISABLED !== "1" && process.env.OSTAD_AI_DISABLED !== "1";
 }
 
 // Sur un hébergement sans disque (Netlify), seul /tmp est inscriptible : cache par instance.
@@ -29,19 +32,19 @@ export function speakable(text: string) {
 
 export interface TtsResult { wav: Buffer; cached: boolean; model: string; inputTokens: number; outputTokens: number; ms: number }
 
-/** Après un refus de quota (429), on n'insiste pas pendant 10 minutes. */
-let blockedUntil = 0;
 export async function synthesize(text: string, teacher: keyof typeof VOICES): Promise<TtsResult> {
   const t = speakable(text);
   const key = crypto.createHash("sha256").update(`${VOICES[teacher]}|${t}`).digest("hex");
   const file = path.join(cacheDir(), `${key}.wav`);
   const t0 = Date.now();
   if (fs.existsSync(file)) return { wav: fs.readFileSync(file), cached: true, model: "cache", inputTokens: 0, outputTokens: 0, ms: Date.now() - t0 };
-  if (Date.now() < blockedUntil) throw new Error("TTS : quota atteint, voix du navigateur utilisée");
-  let lastErr: unknown;
-  for (const model of [TTS_MODEL, TTS_FALLBACK]) {
+  let lastErr: unknown = new Error("TTS : tous les quotas sont épuisés");
+  const deadline = Date.now() + 12_000;
+  for (const model of TTS_POOL) {
+    if ((ttsWait.get(model) ?? 0) > Date.now()) continue;
+    if (Date.now() > deadline) break;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 15_000);
+    const timer = setTimeout(() => ctrl.abort(), 7_000);
     try {
       const res = await fetch(`${BASE}/models/${model}:generateContent`, {
         method: "POST",
@@ -53,7 +56,12 @@ export async function synthesize(text: string, teacher: keyof typeof VOICES): Pr
         }),
       });
       const d = await res.json();
-      if (res.status === 429) { blockedUntil = Date.now() + 10 * 60_000; throw new Error("TTS 429 : quota atteint"); }
+      if (res.status === 429) {
+        const sec = Number(String(d?.error?.message ?? "").match(/retry in ([\d.]+)s/)?.[1] ?? 0);
+        ttsWait.set(model, Date.now() + (sec > 0 && sec < 120 ? sec * 1000 : 15 * 60_000)); // quota par minute → courte attente ; par jour → 15 min
+        throw new Error("TTS 429 : quota atteint");
+      }
+      if (res.status === 503 || res.status === 404) ttsWait.set(model, Date.now() + (res.status === 404 ? 86_400_000 : 30_000));
       if (!res.ok) throw new Error(`TTS ${res.status}: ${d?.error?.message ?? ""}`.slice(0, 200));
       const part = d.candidates?.[0]?.content?.parts?.find((p: { inlineData?: unknown }) => p.inlineData);
       if (!part) throw new Error("TTS : pas d'audio");
