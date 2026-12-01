@@ -192,7 +192,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
     const child = msgs.filter((m) => m.role === "child");
     if (child.length) setHistory((h) => [...h, ...child]);
     if (tutor.some((m) => m.kind === "praise")) setCheer((c) => c + 1);
-    if (voiceOn && !(window as unknown as { __ostadFast?: boolean }).__ostadFast) tutor.forEach((m) => voice.current?.prefetch(m.text, teacher, lang));
+    if (voiceOn && !(window as unknown as { __ostadFast?: boolean }).__ostadFast) tutor.forEach((m, i) => { if (i > 0) voice.current?.prefetch(m.text, teacher, lang); }); // la 1re phrase est lue en continu
     for (let i = 0; i < tutor.length; i++) {
       const m = tutor[i];
       if (gen.current !== my) {

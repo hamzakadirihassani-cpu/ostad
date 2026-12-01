@@ -91,3 +91,9 @@
 - Prix validés par le client : Découverte (gratuit), Essentiel 99 DH/mois ou 790 DH/an (offre de lancement : 590 DH la 1re année), Premium 199 DH/mois ou 1 590 DH/an, Famille Premium 349 DH/mois ou 2 790 DH/an (3 enfants, 40 séances partagées). Paiement en ligne pas encore ouvert.
 - Nouvelle section « Ce qu'Ostad apporte de plus » (accueil + abonnements) : 8 atouts réellement en service + comparaison avec cours particulier (100–240 DH/h, superprof.ma) et vidéos en ligne. Aucun concurrent nommé.
 - Vérifié : tsc, eslint, 129 tests, build, `flow.mjs` SUCCÈS, `arabic-audit` 0 texte français, pas de débordement sur téléphone (390 px).
+
+## 2026-12-01 — Lecture de la voix en continu
+- Mesure en ligne : chaque phrase de la voix neuronale gratuite mettait 4 à 7 s à être générée avant d'être lue (le débit de la voix lui-même est normal, ~165 mots/min ; une consigne de rythme est lue à voix haute → abandonnée).
+- Lecture en continu : `/api/tts` avec `stream:true` relaie le flux Google (`streamGenerateContent`, PCM 24 kHz) ; le navigateur joue chaque morceau dès son arrivée (WebAudio). 1er son mesuré côté Google : 0,9 s (gemini-3.8-flash-tts), 1,2 s (gemini-3.1-flash-tts-preview) au lieu de 4–7 s. La phrase complète est mise en cache.
+- La 1re phrase d'un message est lue en continu ; les suivantes sont préparées en parallèle.
+- Test `tests/e2e/voice-stream.mjs` (flux simulé, sans quota) : 1er son 0,1 s après réception, séance normale. Non vérifié de bout en bout avec la vraie voix : quotas gratuits du jour épuisés (retour le 2026-12-02 à 08:00 UTC).

@@ -71,16 +71,8 @@ export async function synthesize(text: string, teacher: keyof typeof VOICES): Pr
         }),
       });
       const d = await res.json();
-      if (res.status === 429) {
-        const msg = String(d?.error?.message ?? "");
-        const m = msg.match(/retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/);
-        const sec = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3]) : 0;
-        const until = Date.now() + (sec > 0 ? sec * 1000 : (/per day/i.test(msg) ? 6 * 3600_000 : 60_000));
-        ttsWait.set(model, until);
-        if (until - Date.now() > 120_000) await q.run("INSERT INTO quotas (model, until) VALUES (?, ?) ON CONFLICT(model) DO UPDATE SET until = excluded.until", model, new Date(until).toISOString()).catch(() => {});
-        throw new Error("TTS 429 : quota atteint");
-      }
-      if (res.status === 503 || res.status === 404) ttsWait.set(model, Date.now() + (res.status === 404 ? 86_400_000 : 30_000));
+      await noteFailure(model, res.status, String(d?.error?.message ?? ""));
+      if (res.status === 429) throw new Error("TTS 429 : quota atteint");
       if (!res.ok) throw new Error(`TTS ${res.status}: ${d?.error?.message ?? ""}`.slice(0, 200));
       const part = d.candidates?.[0]?.content?.parts?.find((p: { inlineData?: unknown }) => p.inlineData);
       if (!part) throw new Error("TTS : pas d'audio");
@@ -89,6 +81,92 @@ export async function synthesize(text: string, teacher: keyof typeof VOICES): Pr
       try { fs.mkdirSync(cacheDir(), { recursive: true }); fs.writeFileSync(file, wav); } catch { /* cache indisponible : on sert quand même l'audio */ }
       return { wav, cached: false, model, inputTokens: d.usageMetadata?.promptTokenCount ?? 0, outputTokens: d.usageMetadata?.candidatesTokenCount ?? 0, ms: Date.now() - t0 };
     } catch (e) { lastErr = e; } finally { clearTimeout(timer); }
+  }
+  throw lastErr;
+}
+
+/** Mémorise un modèle saturé (429 : délai demandé par Google, partagé en base si long), surchargé (503) ou retiré (404). */
+async function noteFailure(model: string, status: number, msg: string) {
+  if (status === 429) {
+    const m = msg.match(/retry in (?:(\d+)h)?(?:(\d+)m)?([\d.]+)s/);
+    const sec = m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3]) : 0;
+    const until = Date.now() + (sec > 0 ? sec * 1000 : (/per day/i.test(msg) ? 6 * 3600_000 : 60_000));
+    ttsWait.set(model, until);
+    if (until - Date.now() > 120_000) await q.run("INSERT INTO quotas (model, until) VALUES (?, ?) ON CONFLICT(model) DO UPDATE SET until = excluded.until", model, new Date(until).toISOString()).catch(() => {});
+  } else if (status === 503 || status === 404) ttsWait.set(model, Date.now() + (status === 404 ? 86_400_000 : 30_000));
+}
+
+/** Modèles qui envoient l'audio en continu (1er son en ~1 s au lieu de 4 à 7 s), mesuré le 2026-12-01. */
+const STREAM_FIRST = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
+
+/**
+ * Lecture en continu : renvoie l'audio en cache (WAV) ou un flux PCM 16 bits 24 kHz dont le 1er morceau
+ * est déjà arrivé (on peut encore changer de modèle tant qu'aucun son n'est parti). Le tout est mis en cache à la fin.
+ */
+export async function synthesizeStream(text: string, teacher: keyof typeof VOICES): Promise<{ wav: Buffer } | { stream: ReadableStream<Uint8Array>; model: string }> {
+  const t = speakable(text);
+  const key = crypto.createHash("sha256").update(`${VOICES[teacher]}|${t}`).digest("hex");
+  const file = path.join(cacheDir(), `${key}.wav`);
+  if (fs.existsSync(file)) return { wav: fs.readFileSync(file) };
+  await loadWaits();
+  const order = [...STREAM_FIRST.filter((m) => TTS_POOL.includes(m)), ...TTS_POOL.filter((m) => !STREAM_FIRST.includes(m))];
+  let lastErr: unknown = new Error("TTS : tous les quotas sont épuisés");
+  for (const model of order) {
+    if ((ttsWait.get(model) ?? 0) > Date.now()) continue;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 7_000); // pas de 1er son en 7 s : modèle suivant
+    try {
+      const res = await fetch(`${BASE}/models/${model}:streamGenerateContent?alt=sse`, {
+        method: "POST", signal: ctrl.signal,
+        headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY ?? "" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: t }] }], generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: VOICES[teacher] } } } } }),
+      });
+      if (!res.ok || !res.body) {
+        const d = await res.json().catch(() => ({}));
+        await noteFailure(model, res.status, String(d?.error?.message ?? ""));
+        throw new Error(`TTS ${res.status}`);
+      }
+      const reader = res.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      const pending: Buffer[] = [];
+      /** Lit le flux SSE jusqu'à obtenir au moins un morceau audio (ou la fin). */
+      const pull = async (): Promise<boolean> => {
+        for (;;) {
+          let i: number;
+          while ((i = buf.indexOf("\n\n")) >= 0) {
+            const ev = buf.slice(0, i); buf = buf.slice(i + 2);
+            const line = ev.split("\n").find((l) => l.startsWith("data:"));
+            if (!line) continue;
+            try {
+              const d = JSON.parse(line.slice(5));
+              for (const part of d.candidates?.[0]?.content?.parts ?? []) if (part.inlineData?.data) pending.push(Buffer.from(part.inlineData.data, "base64"));
+            } catch { /* morceau illisible : ignoré */ }
+          }
+          if (pending.length) return true;
+          const { done, value } = await reader.read();
+          if (done) return false;
+          buf += dec.decode(value, { stream: true });
+        }
+      };
+      if (!(await pull())) throw new Error("TTS : pas d'audio");
+      clearTimeout(timer);
+      const all: Buffer[] = [];
+      const stream = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          if (!pending.length && !(await pull().catch(() => false))) {
+            controller.close();
+            try { fs.mkdirSync(cacheDir(), { recursive: true }); fs.writeFileSync(file, pcmToWav(Buffer.concat(all), 24000)); } catch { /* cache indisponible */ }
+            return;
+          }
+          const chunk = pending.splice(0).reduce((a, b) => Buffer.concat([a, b]));
+          all.push(chunk);
+          controller.enqueue(new Uint8Array(chunk));
+        },
+        cancel() { ctrl.abort(); },
+      });
+      return { stream, model };
+    } catch (e) { lastErr = e; clearTimeout(timer); }
   }
   throw lastErr;
 }

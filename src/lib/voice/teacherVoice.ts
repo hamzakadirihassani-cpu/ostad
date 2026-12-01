@@ -77,6 +77,15 @@ function loadVoices(synth: SpeechSynthesis): Promise<SpeechSynthesisVoice[]> {
   });
 }
 
+/** En-tête WAV (PCM 16 bits mono). */
+function wavHeader(bytes: number, rate: number) {
+  const h = new ArrayBuffer(44), v = new DataView(h);
+  const w = (o: number, str: string) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, "RIFF"); v.setUint32(4, 36 + bytes, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, bytes, true);
+  return h;
+}
+
 export class TeacherVoice {
   neural: boolean | null = null;
   private cache = new Map<string, Promise<Blob | null>>();
@@ -171,6 +180,8 @@ export class TeacherVoice {
 
   stop() {
     this.stopped = true;
+    for (const s of this.live) { try { s.stop(); } catch { /* déjà fini */ } }
+    this.live = [];
     this.audio?.pause();
     if (typeof window !== "undefined") window.speechSynthesis?.cancel();
     this.avatar()?.speakEnd();
@@ -185,6 +196,11 @@ export class TeacherVoice {
     await this.init();
     const engine = this.engineFor(lang, teacher);
     if (typeof document !== "undefined") document.body.dataset.voiceEngine = engine; // visible pour les tests
+    // Voix neuronale : lecture en continu (le professeur commence à parler ~1 s après), sauf si la phrase est déjà prête.
+    if (engine === "gemini" && !this.cache.has(`gemini|${teacher}|${text}`)) {
+      if (await this.streamSpeak(text, teacher)) return;
+      if (this.stopped) return;
+    }
     if (engine !== "browser" && this.audio) {
       let blob = await this.fetchAudio(text, teacher, engine);
       if (!blob && !this.stopped) { this.cache.delete(`${engine}|${teacher}|${text}`); blob = await this.fetchAudio(text, teacher, engine); } // une nouvelle tentative, on garde la même voix
@@ -206,7 +222,7 @@ export class TeacherVoice {
           a.onloadedmetadata = () => this.avatar()?.speakTimed(text, a.duration * 1000, this.level);
           a.onended = a.onerror = () => resolve();
           a.src = url;
-          a.playbackRate = engine === "gemini" ? 1.1 : 1; // voix neuronale un peu lente : légèrement accélérée (hauteur conservée)
+          a.playbackRate = engine === "gemini" ? 1.05 : 1; // voix neuronale : à peine accélérée (hauteur conservée), proche de la lecture en continu
           a.play().catch(() => resolve());
         });
         URL.revokeObjectURL(url);
@@ -215,6 +231,56 @@ export class TeacherVoice {
       }
     }
     await this.speakBrowser(text, lang, teacher);
+  }
+
+  private live: AudioBufferSourceNode[] = [];
+  /**
+   * Lecture en continu (PCM 16 bits 24 kHz) : chaque morceau est joué dès son arrivée.
+   * Renvoie false si rien n'a pu être joué (le code appelant prend alors le chemin habituel).
+   */
+  private async streamSpeak(text: string, teacher: "amine" | "salma"): Promise<boolean> {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== "running") return false;
+    let res: Response;
+    try { res = await fetch("/api/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ childId: this.childId, text, teacher, stream: true }) }); } catch { return false; }
+    if (!res.ok || !res.body || this.stopped) return false;
+    const key = `gemini|${teacher}|${text}`;
+    if ((res.headers.get("content-type") ?? "").includes("wav")) { this.cache.set(key, res.blob().catch(() => null)); return false; } // déjà en cache : lecture normale
+    const reader = res.body.getReader();
+    const dest: AudioNode = this.analyser ?? ctx.destination;
+    const parts: Uint8Array[] = [];
+    let t = ctx.currentTime + 0.06, carry: number | null = null, played = false;
+    this.live = [];
+    for (;;) {
+      const { done, value } = await reader.read().catch(() => ({ done: true, value: undefined }));
+      if (done || !value) break;
+      if (this.stopped) { void reader.cancel().catch(() => {}); break; }
+      let bytes = value;
+      if (carry !== null) { const b = new Uint8Array(bytes.length + 1); b[0] = carry; b.set(bytes, 1); bytes = b; carry = null; }
+      if (bytes.length % 2) { carry = bytes[bytes.length - 1]; bytes = bytes.subarray(0, bytes.length - 1); }
+      if (!bytes.length) continue;
+      parts.push(bytes.slice());
+      const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+      const n = bytes.length / 2, f = new Float32Array(n);
+      for (let i = 0; i < n; i++) f[i] = dv.getInt16(i * 2, true) / 32768;
+      const buf = ctx.createBuffer(1, n, 24000);
+      buf.copyToChannel(f, 0);
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.connect(dest);
+      if (t < ctx.currentTime + 0.02) t = ctx.currentTime + 0.02;
+      src.start(t); t += buf.duration;
+      this.live.push(src);
+      if (!played) { played = true; this.avatar()?.speakTimed(text, Math.max(1200, (text.length / 14) * 1000), this.level); }
+    }
+    if (!played) return false;
+    if (!this.stopped) await new Promise<void>((resolve) => { this.resolveCurrent = resolve; setTimeout(resolve, Math.max(0, (t - ctx.currentTime) * 1000) + 40); });
+    this.live = [];
+    this.avatar()?.speakEnd();
+    // Phrase gardée pour une relecture éventuelle (« Explique autrement »…).
+    const total = parts.reduce((a, p) => a + p.length, 0), pcm = new Uint8Array(total);
+    let o = 0; for (const p of parts) { pcm.set(p, o); o += p.length; }
+    this.cache.set(key, Promise.resolve(new Blob([wavHeader(total, 24000), pcm], { type: "audio/wav" })));
+    return true;
   }
 
   /** Toujours la même voix pour ce professeur et cette langue (choisie une fois, mémorisée). */
