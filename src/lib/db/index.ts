@@ -123,7 +123,14 @@ async function sqlite(): Promise<Driver> {
 async function netlifyBlobs(): Promise<Driver> {
   const { getStore } = await import("@netlify/blobs");
   const { blobDriver } = await import("./blobDriver");
-  const store = getStore({ name: "ostad-db", consistency: "strong" });
+  // Le jeton d'accès au stockage expire : on reprend le magasin (et le jeton courant) à chaque opération
+  // au lieu de garder celui du démarrage de l'instance.
+  const fresh = () => getStore({ name: "ostad-db", consistency: "strong" });
+  const store = {
+    getMetadata: (k: string) => fresh().getMetadata(k),
+    get: (k: string, o: { type: "arrayBuffer" }) => fresh().get(k, o),
+    set: (k: string, data: ArrayBuffer, o: object) => fresh().set(k, data, o as never),
+  };
   const d = await blobDriver(store as never, TABLES(false));
   return { ...d, kind: "sqlite" };
 }

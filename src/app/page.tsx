@@ -7,13 +7,15 @@ import { WhyOstad } from "@/components/WhyOstad";
 
 const ICONS = ["💬", "🎯", "🪜", "👨‍👩‍👧"];
 
-export default async function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
   if (await currentParentId()) redirect("/famille");
   const lang = await currentLang();
   const t = tr(lang);
   return (
     <main className="wrap">
       <SiteHeader home />
+      {error && <p className="err" role="alert" style={{ marginTop: 12 }}>{error === "indisponible" ? pick(lang)("Le service est momentanément indisponible. Réessaie dans un instant.", "الخدمة غير متوفرة مؤقتا. حاول مرة أخرى بعد لحظة.", "الخدمة ما خدامةش دابا. عاود جرب من بعد شوية.") : error}</p>}
       <Link href="/abonnements" className="launch-banner">🎉 {t.plans.launchHome} <span className="launch-banner-cta">{t.plans.launchSee} <span className="go" aria-hidden>▶</span></span></Link>
       <section className="hero">
         <div>

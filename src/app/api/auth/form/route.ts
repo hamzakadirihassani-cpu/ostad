@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { createParent, login, startAuthSession } from "@/lib/auth";
 import { rateLimit, absUrl } from "@/lib/http";
 
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const f = await req.formData();
   const mode = f.get("mode") === "login" ? "login" : "signup";
   const email = String(f.get("email") ?? ""), password = String(f.get("password") ?? "");
@@ -21,4 +21,12 @@ export async function POST(req: Request) {
   }
   await startAuthSession(id);
   return NextResponse.redirect(absUrl(req, "/famille"), 303);
+}
+
+/** Erreur serveur : retour au formulaire avec un message, jamais une réponse vide (téléchargée sur téléphone). */
+export async function POST(req: Request) {
+  try { return await handle(req); } catch (e) {
+    console.error("formulaire", (e as Error).message);
+    return NextResponse.redirect(absUrl(req, `/connexion?error=${encodeURIComponent("Service momentanément indisponible, réessayez dans un instant.")}`), 303);
+  }
 }
