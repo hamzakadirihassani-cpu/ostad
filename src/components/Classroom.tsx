@@ -109,6 +109,8 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   const [steps, setSteps] = useState<string[]>([]);
   const [activeStep, setActiveStep] = useState(0);
   const [kind, setKind] = useState<Kind>(null);
+  /** L'enfant peut répondre pendant que le professeur parle (dès que la question est affichée) : sa réponse coupe la voix. */
+  const [canAnswer, setCanAnswer] = useState(false);
   const [options, setOptions] = useState<number[] | undefined>();
   const [awaiting, setAwaiting] = useState(false);
   const [talking, setTalking] = useState(false);
@@ -189,10 +191,13 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
     const my = ++gen.current;
     setAwaiting(false);
     const tutor = msgs.filter((m) => m.role === "tutor");
+    // Pas de nouvelle question dans ces messages (indice, relance…) : la question en cours reste ouverte tout du long.
+    const hasQuestion = tutor.some((m) => m.kind === "exercise");
+    if (nextKind !== null && !hasQuestion) { setKind(nextKind); setCanAnswer(true); } else setCanAnswer(false);
     const child = msgs.filter((m) => m.role === "child");
     if (child.length) setHistory((h) => [...h, ...child]);
     if (tutor.some((m) => m.kind === "praise")) setCheer((c) => c + 1);
-    if (voiceOn && !(window as unknown as { __ostadFast?: boolean }).__ostadFast) tutor.forEach((m, i) => { if (i > 0) voice.current?.prefetch(m.text, teacher, lang); }); // la 1re phrase est lue en continu
+    if (voiceOn && !(window as unknown as { __ostadFast?: boolean }).__ostadFast) tutor.forEach((m, i) => { if (i > 0 && !m.silent) voice.current?.prefetch(m.text, teacher, lang); }); // la 1re phrase est lue en continu
     for (let i = 0; i < tutor.length; i++) {
       const m = tutor[i];
       if (gen.current !== my) {
@@ -203,22 +208,24 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
         break;
       }
       setSubtitle(m);
+      if (m.kind === "exercise" && nextKind !== null) { setKind(nextKind); setCanAnswer(true); } // la question est affichée : on peut déjà répondre
       if (m.scene) setScene(m.scene);
       if (m.steps?.length) { setSteps(m.steps); setActiveStep(0); } else if (m.kind === "exercise") setSteps([]);
       setHistory((h) => [...h, m]);
       const fast = typeof window !== "undefined" && (window as unknown as { __ostadFast?: boolean }).__ostadFast;
-      if (voiceOn && !fast) {
+      if (voiceOn && !fast && !m.silent) {
         setTalking(true);
         await voice.current?.speak(m.text, lang, teacher);
         for (let j = 0; m.steps && j < m.steps.length && gen.current === my; j++) { setActiveStep(j); await voice.current?.speak(m.steps[j], lang, teacher); }
         setTalking(false);
       } else {
         if (m.steps?.length) setActiveStep(m.steps.length - 1);
-        await new Promise((r) => setTimeout(r, fast ? 20 : Math.min(2600, 700 + m.text.length * 25)));
+        await new Promise((r) => setTimeout(r, fast ? 20 : m.silent ? 300 : Math.min(2600, 700 + m.text.length * 25)));
       }
       if (gen.current === my && !fast) await new Promise((r) => setTimeout(r, 250));
     }
     setKind(nextKind);
+    setCanAnswer(nextKind !== null);
     setAwaiting(nextKind !== null);
   }, [voiceOn, lang, teacher]);
 
@@ -257,10 +264,10 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
   const start = (skillId?: string) => {
     voice.current?.unlock();
     voice.current?.beginSession();
-    setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setBilan(null); setExCount(0); lastExId.current = null;
+    setHistory([]); setScene(null); setSteps([]); setSubtitle(null); setProgress(null); setKind(null); setCanAnswer(false); setBilan(null); setExCount(0); lastExId.current = null;
     void call(skillId ? { type: "start", skillId } : { type: "start" }, true);
   };
-  const answer = (v: string) => { voice.current?.unlock(); interrupt(); setAwaiting(false); void call({ type: "message", text: v }); };
+  const answer = (v: string) => { voice.current?.unlock(); interrupt(); setAwaiting(false); setCanAnswer(false); void call({ type: "message", text: v }); };
   const action = (type: "hint" | "explain_again" | "end") => { voice.current?.unlock(); interrupt(); void call({ type }); };
   const ask = () => {
     const q = question.trim(); if (!q) return;
@@ -561,7 +568,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
           </div>
           <div className={`subtitle ${subtitle?.kind ?? ""}`} aria-live="polite" dir="auto" data-testid="subtitle">
             {subtitle ? <MathText text={subtitle.text} /> : "…"}
-            {talking && <button className="skip" onClick={interrupt}>{t.skip}</button>}
+            {talking && <button className="skip" onClick={interrupt} data-testid="skip">{t.skip}</button>}
           </div>
         </aside>
 
@@ -599,7 +606,7 @@ export function Classroom({ childId, childName, initialLang, initialMode, home, 
                 <button className="btn btn-teal" aria-label={L("Envoyer", "إرسال")}>➤</button>
               </form>
             ) : (
-              <AnswerPad kind={kind} options={options} disabled={busy || !awaiting} onSubmit={answer} t={t} />
+              <AnswerPad kind={kind} options={options} disabled={busy || !(awaiting || canAnswer)} onSubmit={answer} t={t} />
             )}
             {error && <div className="err" role="alert">{trError(error, lang)}</div>}
           </div>

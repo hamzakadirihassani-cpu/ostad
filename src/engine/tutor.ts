@@ -22,6 +22,8 @@ export interface TutorMessage {
   scene?: Scene;
   steps?: string[];
   kind?: "explain" | "exercise" | "hint" | "praise" | "correction" | "info" | "summary";
+  /** Affiché mais pas lu à voix haute (ex. titre de la leçon, déjà dit dans le bonjour). */
+  silent?: boolean;
 }
 
 export interface AttemptLog { skillId: string; exerciseId: string; correct: boolean; hintsUsed: number; misconception?: string; at: string; given: string }
@@ -349,7 +351,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
     s.skillId = id; s.hintIndex = 0; s.exercisesOnSkill = 0; s.correctInARow = 0;
     if (!s.practiced.includes(id)) s.practiced.push(id);
     if (intro) say(intro);
-    out.push({ role: "tutor", text: `📘 ${skillTitle(skill, L)}`, kind: "info" });
+    out.push({ role: "tutor", text: `📘 ${skillTitle(skill, L)}`, kind: "info", silent: true });
     if (!s.probe) out.push(explainMessage(skill, L, s.explainVariant, s, m));
     s.exercise = newExercise(s, skill, m);
     out.push(exerciseMessage(s.exercise, L));

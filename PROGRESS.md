@@ -97,3 +97,9 @@
 - Lecture en continu : `/api/tts` avec `stream:true` relaie le flux Google (`streamGenerateContent`, PCM 24 kHz) ; le navigateur joue chaque morceau dès son arrivée (WebAudio). 1er son mesuré côté Google : 0,9 s (gemini-3.8-flash-tts), 1,2 s (gemini-3.1-flash-tts-preview) au lieu de 4–7 s. La phrase complète est mise en cache.
 - La 1re phrase d'un message est lue en continu ; les suivantes sont préparées en parallèle.
 - Test `tests/e2e/voice-stream.mjs` (flux simulé, sans quota) : 1er son 0,1 s après réception, séance normale. Non vérifié de bout en bout avec la vraie voix : quotas gratuits du jour épuisés (retour le 2026-12-02 à 08:00 UTC).
+
+## 2026-12-02 — Répondre pendant que le professeur parle
+- Les boutons de réponse, le clavier et le micro s'activent dès que la question est affichée (avant : seulement à la fin de toute la lecture). Répondre coupe la voix.
+- Le titre de la leçon n'est plus lu deux fois (il est déjà dans le bonjour) ; le bouton « Passer ⏭ » est bien visible pendant la lecture.
+- Constat : la voix naturelle gratuite (10 phrases/jour/modèle) est épuisée dès la mi-journée ; ensuite la voix du téléphone lit tout le texte, d'où la longueur ressentie.
+- Test `tests/e2e/answer-while-talking.mjs` (voix simulée 8 s/phrase) : réponse donnée pendant la lecture → acceptée, titre non relu.
