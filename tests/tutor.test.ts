@@ -312,3 +312,20 @@ describe("correction guidée : le résultat final direct est accepté", () => {
     expect(done).toBeGreaterThan(0);
   });
 });
+
+describe("début de leçon : la question d'abord, l'explication lue si besoin", () => {
+  it("explication affichée sans être lue, puis lue (une fois) à la 1re erreur", () => {
+    const s = createSession({ id: "q", childId: "c", mode: "lesson", lang: "fr", grade: 3, maxMinutes: 30, now: t0, seed: 7 });
+    let r = tutorStep(s, {}, { type: "start", skillId: "ma.math.mul.tables" }, skills, t0);
+    const expl = r.messages.find((m) => m.kind === "explain");
+    expect(expl?.silent).toBe(true);
+    expect(r.messages.at(-1)?.kind).toBe("exercise");
+    const ans = r.session.exercise!.answer as { value: number };
+    r = tutorStep(r.session, r.model, { type: "answer", text: String(ans.value + 1) }, skills, t0);
+    const reminders = r.messages.filter((m) => /^Rappelle-toi :/.test(m.text));
+    expect(reminders).toHaveLength(1);
+    expect(reminders[0].silent).toBeFalsy();
+    r = tutorStep(r.session, r.model, { type: "answer", text: String(ans.value + 2) }, skills, t0);
+    expect(r.messages.some((m) => /^Rappelle-toi :/.test(m.text))).toBe(false);
+  });
+});

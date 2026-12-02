@@ -59,6 +59,8 @@ export interface Session {
   /** Correction guidée en cours (n° de la petite question) ; `guideUsed` = dernier exercice guidé. */
   guide?: { step: number; exerciseId: string } | null;
   guideUsed?: string | null;
+  /** Explication de la leçon affichée mais pas encore lue : elle sera dite à la 1re erreur ou au 1er indice. */
+  explainPending?: string | null;
   retry?: { exercise: Exercise | null; skillId: string | null; hintIndex: number; phase: Session["phase"]; messages: TutorMessage[] } | null;
   /** Fil de la discussion (derniers échanges), donné à l'IA pour qu'elle comprenne le contexte. */
   dialog?: { role: "child" | "tutor"; text: string }[];
@@ -113,6 +115,7 @@ const PHRASES = {
   probeOk: { fr: "Cette base est solide. Revenons à notre notion, avec une autre explication.", ar: "هذا الأساس متين. لنعد إلى درسنا بشرح آخر.", darija: "هاد الأساس مزيان. نرجعو للدرس ديالنا بشرح آخر." },
   probeGap: { fr: "J'ai trouvé ce qui bloque ! On va d'abord bien comprendre :", ar: "وجدت ما يعيقك! سنفهم أولا جيدا:", darija: "لقيت شنو اللي حابسك! غادي نفهمو مزيان اللول:" },
   mastered: { fr: "Bravo, tu maîtrises maintenant cette notion ! Tu as gagné un nouveau pouvoir en maths. On passe à la suite :", ar: "أحسنت، أصبحت تتقن هذا الدرس! ربحت قوة جديدة في الرياضيات. ننتقل إلى ما يليه:", darija: "برافو، دابا راك متحكم فهاد الدرس! ربحتي قوة جديدة فالرياضيات. نمشيو للي من بعد:" },
+  remind: { fr: "Rappelle-toi :", ar: "تذكر:", darija: "عقل:" },
   realLife: { fr: "Et ça sert dans la vraie vie :", ar: "وهذا مفيد في الحياة اليومية:", darija: "وهادشي كينفع فالحياة ديال كل نهار:" },
   returnTo: { fr: "Super, cette base est acquise. On revient à :", ar: "رائع، اكتسبت هذا الأساس. نعود إلى:", darija: "زوين، هاد الأساس ولا عندك. نرجعو لـ:" },
   notUnderstood: { fr: "Je n'ai pas compris ta réponse. Écris seulement le résultat (par exemple : 12).", ar: "لم أفهم جوابك. اكتب النتيجة فقط (مثلا: 12).", darija: "ما فهمتش الجواب ديالك. كتب غير النتيجة (مثلا: 12)." },
@@ -346,13 +349,22 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
     return finish(s, m, out, events, byId, now);
   }
 
+  /** Lit l'explication de la leçon (une fois), si elle n'a été qu'affichée. */
+  const spokenReminder = () => {
+    const sk = s.explainPending ? byId.get(s.explainPending) : undefined;
+    s.explainPending = null;
+    if (!sk || sk.id !== s.skillId) return false;
+    out.push({ role: "tutor", text: `${t(PHRASES.remind, L)} ${t(sk.explanation, L)}`, kind: "explain" });
+    return true;
+  };
   const goToSkill = (id: string, intro?: Localized) => {
     const skill = byId.get(id)!;
     s.skillId = id; s.hintIndex = 0; s.exercisesOnSkill = 0; s.correctInARow = 0;
     if (!s.practiced.includes(id)) s.practiced.push(id);
     if (intro) say(intro);
     out.push({ role: "tutor", text: `📘 ${skillTitle(skill, L)}`, kind: "info", silent: true });
-    if (!s.probe) out.push(explainMessage(skill, L, s.explainVariant, s, m));
+    // L'enfant arrive vite à la question : l'explication est au tableau (affichée, pas lue) ; elle sera dite s'il en a besoin.
+    if (!s.probe) { out.push({ ...explainMessage(skill, L, s.explainVariant, s, m), silent: true }); s.explainPending = id; }
     s.exercise = newExercise(s, skill, m);
     out.push(exerciseMessage(s.exercise, L));
   };
@@ -412,6 +424,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
     }
     case "hint": {
       if (!s.exercise) break;
+      if (spokenReminder()) break; // 1re demande d'aide : on lit d'abord l'explication de la leçon
       if (s.hintIndex < s.exercise.hints.length) {
         out.push({ role: "tutor", text: `💡 ${t(s.exercise.hints[s.hintIndex], L === "darija" ? "ar" : L)}`, kind: "hint", scene: s.hintIndex === s.exercise.hints.length - 1 ? s.exercise.scene : undefined });
         s.hintIndex++;
@@ -420,7 +433,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
     }
     case "explain_again": {
       if (!s.skillId) break;
-      s.explainVariant++;
+      s.explainVariant++; s.explainPending = null;
       // Une autre explication, éventuellement en darija si l'enfant n'avait pas compris en arabe/français.
       const lang: Lang = s.explainVariant % 3 === 0 && L !== "darija" ? "darija" : L;
       out.push(explainMessage(byId.get(s.skillId)!, lang, s.explainVariant, s, m));
@@ -538,6 +551,7 @@ function stepCore(session: Session, model: Model, action: Action, skills: Skill[
       }
       if (!finalAttempt) {
         say(pickVar(PHRASES.wrong, s.attempts.length));
+        spokenReminder();
         out.push({ role: "tutor", text: `💡 ${t(ex.hints[s.hintIndex], L === "darija" ? "ar" : L)}`, kind: "hint" });
         s.hintIndex++;
         break;

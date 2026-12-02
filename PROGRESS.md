@@ -103,3 +103,7 @@
 - Le titre de la leçon n'est plus lu deux fois (il est déjà dans le bonjour) ; le bouton « Passer ⏭ » est bien visible pendant la lecture.
 - Constat : la voix naturelle gratuite (10 phrases/jour/modèle) est épuisée dès la mi-journée ; ensuite la voix du téléphone lit tout le texte, d'où la longueur ressentie.
 - Test `tests/e2e/answer-while-talking.mjs` (voix simulée 8 s/phrase) : réponse donnée pendant la lecture → acceptée, titre non relu.
+
+## 2026-12-02 — Début de leçon : bonjour puis la question
+- Le professeur dit bonjour puis lit la question ; l'explication de la leçon est affichée au tableau sans être lue, et lue (« Rappelle-toi : … ») à la 1re erreur ou au 1er indice ; « Explique autrement » la lit toujours.
+- Mesure locale : 1re question lue en 11 s au lieu de 23 s. Tests : 22 tests tuteur (dont le nouveau), flow, micro, guided, answer-while-talking, voice-stream, upper, levels SUCCÈS.
