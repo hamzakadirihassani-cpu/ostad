@@ -76,7 +76,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ e
           <img src="/img/duo.webp" alt="" style={{ width: "100%", borderRadius: 16 }} width={854} height={473} />
         </div>
       </section>
-      <p className="foot-note">© {pick(lang)("Ostad IA", "أستاذ")} · <Link href="/confidentialite">{pick(lang)("Confidentialité", "الخصوصية")}</Link> · <Link href="/abonnements">{t.nav.plans}</Link></p>
+      <p className="foot-note">© {pick(lang)("Ostad IA", "أستاذ")} · <Link href="/confidentialite">{pick(lang)("Confidentialité", "الخصوصية")}</Link> · <Link href="/abonnements">{t.nav.plans}</Link> · <Link href="/conditions">{pick(lang)("Conditions", "الشروط")}</Link> · <Link href="/mentions-legales">{pick(lang)("Mentions légales", "البيانات القانونية")}</Link></p>
       <p className="foot-note">{pick(lang)("Voix naturelle : Piper (MIT) ; Prof. Salma : voix « siwis » (CC BY 4.0, SIWIS, Université d'Édimbourg) ; Prof. Amine : voix « upmc » Pierre (CC BY-SA 4.0, MaryTTS/UPMC).", "الصوت الطبيعي: Piper (MIT)؛ الأستاذة سلمى: صوت « siwis » (CC BY 4.0، SIWIS، جامعة إدنبرة)؛ الأستاذ أمين: صوت « upmc » Pierre (CC BY-SA 4.0، MaryTTS/UPMC).")}</p>
     </main>
   );

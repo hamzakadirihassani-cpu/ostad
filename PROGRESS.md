@@ -107,3 +107,10 @@
 ## 2026-12-02 — Début de leçon : bonjour puis la question
 - Le professeur dit bonjour puis lit la question ; l'explication de la leçon est affichée au tableau sans être lue, et lue (« Rappelle-toi : … ») à la 1re erreur ou au 1er indice ; « Explique autrement » la lit toujours.
 - Mesure locale : 1re question lue en 11 s au lieu de 23 s. Tests : 22 tests tuteur (dont le nouveau), flow, micro, guided, answer-while-talking, voice-stream, upper, levels SUCCÈS.
+
+## 2026-12-02 — Préparation de la mise en ligne sur domaine
+- `SITE_URL` (lib/site.ts) : métadonnées de partage (Open Graph, Twitter), canonique, `robots.txt` et `sitemap.xml` dynamiques.
+- Nouvelles pages : mentions légales, conditions d'utilisation et de vente (projets, informations légales via variables d'environnement) ; 404 et page d'erreur.
+- Confidentialité mise à jour (IA de dialogue, voix via Gemini, offre gratuite pendant les tests).
+- Fichiers SVG inutilisés supprimés. Checklist : MISE_EN_LIGNE.md.
+- Vérifié : 130 tests, tsc, eslint, build, `flow.mjs`, `arabic-audit` (0 texte français), robots/sitemap/og avec un domaine d'exemple.
